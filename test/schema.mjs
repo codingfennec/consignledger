@@ -21,7 +21,7 @@ const db = openDb(dbPath); // migrate + seed
 const second = migrateUp(db);
 check(second.length === 0, "migrateUp is idempotent (second run applies nothing)");
 const versions = appliedMigrations(db).map((m) => m.version);
-check(versions.join(",") === "1,2,3", `all migrations applied: [${versions.join(",")}]`);
+check(versions.join(",") === "1,2,3,4", `all migrations applied: [${versions.join(",")}]`);
 
 // --- 2. schema shape: every required table exists ---
 const tables = db
@@ -45,11 +45,20 @@ for (const [table, col] of moneyCols) {
   check(info && info.type === "INTEGER", `${table}.${col} is INTEGER`);
 }
 
-// --- 4. idempotent intake unique index exists ---
+// --- 4. idempotent intake unique indexes exist (v4: isbn+condition+accession) ---
 const idx = db
   .prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='uq_items_intake'")
   .get();
 check(!!idx, "unique intake index uq_items_intake exists");
+const idxCols = db.prepare("PRAGMA index_info(uq_items_intake)").all().map((c) => c.name);
+check(idxCols.join(",") === "consignor_id,isbn,condition,accession",
+  `intake key is consignor+isbn+condition+accession: [${idxCols.join(",")}]`);
+const accCol = db.prepare("PRAGMA table_info(items)").all().find((c) => c.name === "accession");
+check(!!accCol && accCol.notnull === 1, "items.accession exists (NOT NULL DEFAULT '')");
+const nameIdx = db
+  .prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='uq_consignors_name'")
+  .get();
+check(!!nameIdx, "unique consignor name index uq_consignors_name exists");
 
 // --- 5. seed populated: counts + edge cases ---
 const nConsignors = db.prepare("SELECT COUNT(*) n FROM consignors").get().n;

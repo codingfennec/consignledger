@@ -117,4 +117,24 @@ export const migrations = [
       DROP TABLE IF EXISTS split_rules;
     `,
   },
+  {
+    version: 4,
+    name: "intake-idempotency-keys",
+    // Idempotency key for intake: consignor + ISBN + condition + accession.
+    // Accession identifies the physical copy, so the same ISBN + condition can
+    // legitimately arrive twice from one consignor — but re-submitting the same
+    // accession never double-credits. Consignor names are unique (case-insensitive).
+    up: `
+      ALTER TABLE items ADD COLUMN accession TEXT NOT NULL DEFAULT '';
+      DROP INDEX IF EXISTS uq_items_intake;
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_items_intake ON items(consignor_id, isbn, condition, accession);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_consignors_name ON consignors(name COLLATE NOCASE);
+    `,
+    down: `
+      DROP INDEX IF EXISTS uq_consignors_name;
+      DROP INDEX IF EXISTS uq_items_intake;
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_items_intake ON items(consignor_id, isbn, condition);
+      ALTER TABLE items DROP COLUMN accession;
+    `,
+  },
 ];
