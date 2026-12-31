@@ -64,14 +64,18 @@ server/index.js       Fastify: /api/health, /api/summary, GET+POST
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states; loads
                       /api/summary + /api/consignors + /api/items in parallel
-src/api.js            fetch wrappers: summary, consignors, items, statement
-                      preview/save/list
-src/lib/money.js      cents → display formatting (UI formats, data never floats)
+src/api.js            fetch wrappers: summary, consignors, items (limitable),
+                      statement preview/save/list/detail, intake writes, auth
 src/lib/money-core.js pure split math: pctOf/splitPayout/applyDeduction/
                       resolveRule/computeLine/sumLines — integer cents only,
                       half-up rounding policy documented in the module header
-src/components/       StatCards, LedgerTable, ConsignorRoster, StatementsPanel,
-                      AgingPanel (scan → accept/decline proposals, reason badges)
+src/components/       ConsignorsView (roster + balances + detail),
+                      StatementsView + StatementLines (generator, saved list,
+                      line-level reconciliation), IntakeView (consignor + item
+                      forms), StatCards, LedgerTable, AgingPanel; tabbed nav
+                      in App.jsx (Ledger / Consignors / Statements / Intake)
+src/lib/money.js      cents → display formatting + dollarsToCents (integer
+                      string parsing, never floats)
 src/styles.css        design system tokens per DESIGN.md
 test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
 test/money.mjs        money-core unit tests + property test (sum(lines)==total)

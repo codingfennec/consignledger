@@ -8,8 +8,11 @@ returns, apply per-consignor split rules, and generate period statements.
 
 - Fastify + better-sqlite3 backend: `GET /api/health`, `GET /api/summary`
   (period totals, per-consignor payouts, recent ledger rows — integer cents).
-- Vite + React SPA: summary stat cards, ledger table, consignor roster,
-  with loading/error/empty states. Design language in `DESIGN.md`.
+- Vite + React SPA: tabbed views — Ledger (stat cards + ledger table + aging),
+  Consignors (roster with balances, search/sort, per-consignor detail),
+  Statements (generator + saved list + line-level reconciliation detail),
+  Intake (consignor + item forms), with loading/error/empty states.
+  Design language in `DESIGN.md`.
 - One port: `npm start` builds the SPA and serves API + static files together.
 - Ledger event engine: lifecycle transitions (`received → graded → priced →
   listed → sold | returned | markdown`) validated against an explicit ALLOWED

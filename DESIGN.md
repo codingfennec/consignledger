@@ -128,3 +128,16 @@ styled buttons. The scan button reports its result inline ("Scanned N items ·
 M new proposals · K swept stale"). <640px hides Days and Asking columns and
 lets reason pills wrap, so the page never scrolls horizontally. Empty state:
 "No open markdowns" with a scan hint.
+
+## 11. View navigation
+
+The masthead carries a tab bar — Ledger, Consignors, Statements, Intake.
+Tabs are styled ghost buttons (40px, 44px on mobile); the active tab keeps
+the accent wash with an accent border, never a heavy fill. <640px the tabs
+wrap and stretch evenly. Each view is a single ledger-card surface; the
+Consignors view adds a toolbar row (title + search), sortable micro-label
+headers, and an accent-wash selected row that expands into that consignor's
+items. Intake forms use the shared styled controls in a two-column grid
+(single column <640px) with inline success (sold-green wash) and error
+(returned-red wash) notices — duplicates surface the server's 409 wording
+verbatim, so the idempotency contract is visible in the UI.

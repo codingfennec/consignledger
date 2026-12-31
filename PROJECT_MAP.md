@@ -35,10 +35,12 @@ server/statements.js
 src/App.jsx
 src/api.js
 src/components/AgingPanel.jsx
-src/components/ConsignorRoster.jsx
+src/components/ConsignorsView.jsx
+src/components/IntakeView.jsx
 src/components/LedgerTable.jsx
+src/components/StatementLines.jsx
+src/components/StatementsView.jsx
 src/components/StatCards.jsx
-src/components/StatementsPanel.jsx
 src/lib/money-core.js
 src/lib/money.js
 src/main.jsx

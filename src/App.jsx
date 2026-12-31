@@ -135,7 +135,7 @@ export default function App() {
             </div>
           )}
         </div>
-        {!loading && !error && !needsLogin && (
+        {!error && !needsLogin && (
           <nav className="tabs" aria-label="Views">
             {TABS.map((t) => (
               <button key={t.id} type="button"
@@ -150,10 +150,10 @@ export default function App() {
       </header>
 
       <main className="content">
-        {loading && <LoadingSkeleton />}
+        {loading && !summary && <LoadingSkeleton />}
         {!loading && error && <ErrorBanner message={error} onRetry={load} />}
         {!loading && !error && needsLogin && <LoginCard onSignedIn={setUser} />}
-        {!loading && !error && !needsLogin && summary && (
+        {!error && !needsLogin && summary && (
           <>
             {view === "ledger" && (
               <>
