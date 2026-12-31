@@ -436,13 +436,31 @@ app.get("/api/statements/:id.json", async (req, reply) => {
     .send(statementToJSON(loaded.statement));
 });
 
-// SPA fallback: any non-API GET serves index.html.
-const indexHtml = readFileSync(join(root, "dist", "index.html"));
+// SPA fallback: any non-API GET serves index.html. Read lazily so a missing
+// dist/ (fresh checkout before `vite build`) can never crash boot — /api/*
+// stays up and the fallback explains itself instead of dying at listen time.
+function readIndexHtml() {
+  try {
+    return readFileSync(join(root, "dist", "index.html"), "utf8");
+  } catch {
+    return null;
+  }
+}
 app.setNotFoundHandler((req, reply) => {
   if (req.url.startsWith("/api/")) {
     return reply.code(404).send({ error: "not found" });
   }
-  return reply.type("text/html").send(indexHtml);
+  const html = readIndexHtml();
+  if (html) return reply.type("text/html").send(html);
+  return reply
+    .code(503)
+    .type("text/html; charset=utf-8")
+    .send(
+      `<!doctype html><meta charset="utf-8"><title>Consignment Ledger</title>` +
+        `<p style="font-family:system-ui;padding:2rem">The SPA bundle is not built ` +
+        `yet (dist/ missing). Run <code>npm run build</code> or <code>./start.sh</code>. ` +
+        `The API is live at <code>/api/health</code>.</p>`
+    );
 });
 
 app.listen({ port: PORT, host: "0.0.0.0" }).then(() => {

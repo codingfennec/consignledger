@@ -17,6 +17,7 @@ data/ledger.db-wal
 index.html
 package-lock.json
 package.json
+scripts/demo.mjs
 server/aging-store.js
 server/aging.js
 server/auth.js
