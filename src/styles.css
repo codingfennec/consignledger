@@ -229,6 +229,109 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline-offset: 1px;
 }
 
+/* View tabs (masthead nav) */
+.tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 0 24px 14px;
+}
+.tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-weight: 550;
+  cursor: pointer;
+  transition: background 120ms ease, border-color 120ms ease;
+}
+.tab:hover { background: var(--accent-wash); }
+.tab:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tab-active {
+  background: var(--accent-wash);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 650;
+}
+
+/* Toolbar above a table (title + search) */
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.toolbar .section-title { margin: 0; }
+.search-field { flex: 1 1 180px; max-width: 280px; }
+
+/* Sortable table headers */
+.th-sort {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-transform: inherit;
+  letter-spacing: inherit;
+}
+.th-sort:hover { color: var(--accent); }
+.th-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Selected roster row keeps the accent wash (per DESIGN.md) */
+.row-selected td { background: var(--accent-wash); }
+
+/* Consignor detail (expanded row) */
+.consignor-detail {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+.detail-title {
+  margin: 0 0 10px;
+  font-family: "Fraunces Variable", Fraunces, Georgia, serif;
+  font-optical-sizing: auto;
+  font-weight: 600;
+  font-size: 15px;
+}
+
+/* Inline notices (intake success / error) */
+.notice {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--rule);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.notice-ok { color: var(--sold); background: rgba(62, 107, 79, 0.08); border-color: rgba(62, 107, 79, 0.35); }
+.notice-error { color: var(--returned); background: rgba(143, 59, 33, 0.06); border-color: rgba(143, 59, 33, 0.35); }
+
+/* Intake forms */
+.intake-grid { display: grid; grid-template-columns: 1fr; gap: 20px; align-items: start; }
+@media (min-width: 1024px) { .intake-grid { grid-template-columns: 1fr 1.5fr; } }
+.intake-form { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.intake-form .field-wide { grid-column: 1 / -1; }
+.intake-form .btn { justify-self: start; }
+.field-optional { text-transform: none; letter-spacing: 0; font-weight: 400; }
+
+/* Saved statements + detail */
+.saved-title { margin-top: 22px; }
+.stmt-detail {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--rule);
+}
+
 /* States */
 .skeleton-card {
   background: linear-gradient(100deg, var(--rule) 40%, rgba(227, 217, 198, 0.5) 50%, var(--rule) 60%);
@@ -279,16 +382,21 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 /* Mobile: hide secondary columns, keep the page from overflowing */
 @media (max-width: 639px) {
   .masthead-inner { padding: 16px; }
+  .tabs { padding: 0 16px 12px; }
   .content { padding: 16px; }
   .wordmark { font-size: 22px; }
   .ledger td, .ledger th { padding-left: 8px; padding-right: 8px; }
   .col-asking, .col-pct, .col-share, .col-ded { display: none; }
+  .col-gross, .col-shelf, .col-period { display: none; }
   .aging-table .col-days { display: none; }
   .aging-table .badge { white-space: normal; }
   .decide-actions { flex-wrap: wrap; justify-content: flex-end; }
   .error-banner { flex-direction: column; align-items: stretch; }
   .btn { min-height: 44px; }
   .btn-small { min-height: 44px; }
+  .tab { min-height: 44px; flex: 1 1 auto; justify-content: center; }
+  .intake-form { grid-template-columns: 1fr; }
+  .search-field { max-width: none; }
 }
 
 /* Auth: sign-in card + read-only note */

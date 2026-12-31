@@ -2,9 +2,17 @@ import { useCallback, useEffect, useState } from "react";
 import { fetchSummary, fetchConsignors, fetchItems, fetchMe, login, logout } from "./api.js";
 import StatCards from "./components/StatCards.jsx";
 import LedgerTable from "./components/LedgerTable.jsx";
-import ConsignorRoster from "./components/ConsignorRoster.jsx";
-import StatementsPanel from "./components/StatementsPanel.jsx";
+import ConsignorsView from "./components/ConsignorsView.jsx";
+import StatementsView from "./components/StatementsView.jsx";
+import IntakeView from "./components/IntakeView.jsx";
 import AgingPanel from "./components/AgingPanel.jsx";
+
+const TABS = [
+  { id: "ledger", label: "Ledger" },
+  { id: "consignors", label: "Consignors" },
+  { id: "statements", label: "Statements" },
+  { id: "intake", label: "Intake" },
+];
 
 function LoadingSkeleton() {
   return (
@@ -14,7 +22,6 @@ function LoadingSkeleton() {
       </div>
       <div className="panel-grid">
         <div className="table-card skeleton-card tall" />
-        <div className="table-card skeleton-card short" />
       </div>
     </div>
   );
@@ -79,11 +86,14 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [view, setView] = useState("ledger");
 
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    Promise.all([fetchSummary(), fetchConsignors(), fetchItems(), fetchMe()])
+    // Full catalog (cap 200) powers the consignor detail; the ledger table
+    // shows the newest slice.
+    Promise.all([fetchSummary(), fetchConsignors(), fetchItems(null, 200), fetchMe()])
       .then(([summaryData, consignorsData, itemsData, me]) => {
         setSummary(summaryData);
         setConsignors(consignorsData.consignors);
@@ -125,6 +135,18 @@ export default function App() {
             </div>
           )}
         </div>
+        {!loading && !error && !needsLogin && (
+          <nav className="tabs" aria-label="Views">
+            {TABS.map((t) => (
+              <button key={t.id} type="button"
+                      className={`tab${view === t.id ? " tab-active" : ""}`}
+                      aria-current={view === t.id ? "page" : undefined}
+                      onClick={() => setView(t.id)}>
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        )}
       </header>
 
       <main className="content">
@@ -133,13 +155,18 @@ export default function App() {
         {!loading && !error && needsLogin && <LoginCard onSignedIn={setUser} />}
         {!loading && !error && !needsLogin && summary && (
           <>
-            <StatCards totals={summary.totals} />
-            <div className="panel-grid">
-              <LedgerTable items={items} />
-              <ConsignorRoster rows={summary.byConsignor} />
-            </div>
-            <StatementsPanel consignors={consignors} canWrite={canWrite} />
-            <AgingPanel canWrite={canWrite} />
+            {view === "ledger" && (
+              <>
+                <StatCards totals={summary.totals} />
+                <div className="panel-grid">
+                  <LedgerTable items={items.slice(0, 12)} />
+                </div>
+                <AgingPanel canWrite={canWrite} />
+              </>
+            )}
+            {view === "consignors" && <ConsignorsView rows={summary.byConsignor} items={items} />}
+            {view === "statements" && <StatementsView consignors={consignors} canWrite={canWrite} />}
+            {view === "intake" && <IntakeView consignors={consignors} canWrite={canWrite} onIntaken={load} />}
           </>
         )}
       </main>

@@ -10,8 +10,8 @@ export async function fetchConsignors(signal) {
   return res.json();
 }
 
-export async function fetchItems(signal) {
-  const res = await fetch("/api/items?limit=12", { signal });
+export async function fetchItems(signal, limit = 12) {
+  const res = await fetch(`/api/items?limit=${limit}`, { signal });
   if (!res.ok) throw new Error(`Item list failed (${res.status})`);
   return res.json();
 }
@@ -36,6 +36,34 @@ export async function saveStatement({ consignorId, periodStart, periodEnd }) {
 export async function fetchStatements(signal) {
   const res = await fetch("/api/statements", { signal });
   if (!res.ok) throw new Error(`Statement list failed (${res.status})`);
+  return res.json();
+}
+
+// One persisted statement, regenerated from the ledger (always foots).
+export async function fetchStatement(id, signal) {
+  const res = await fetch(`/api/statements/${id}`, { signal });
+  if (!res.ok) throw new Error((await res.json()).error || `Statement ${id} failed (${res.status})`);
+  return res.json();
+}
+
+// Intake writes (owner-gated on the API: staff gets 403).
+export async function createConsignor({ name, contact, basePct }) {
+  const res = await fetch("/api/consignors", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name, contact, basePct }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error || `Intake failed (${res.status})`);
+  return res.json();
+}
+
+export async function createItem({ consignor, isbn, title, category, condition, askingCents, accession }) {
+  const res = await fetch("/api/items", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ consignor, isbn, title, category, condition, askingCents, accession }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error || `Intake failed (${res.status})`);
   return res.json();
 }
 
