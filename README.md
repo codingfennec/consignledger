@@ -138,10 +138,15 @@ footed period statement → export CSV (download verified).
   Run from a checkout with Playwright available (e.g. `/home/anas` or
   `NODE_PATH=/home/anas/node_modules node scripts/demo.mjs`).
 
-Note: the shared CDP endpoint `:9222` was refusing connections during this
-milestone, so the demo uses Playwright's **self-launched headless Chromium**
-instead of attaching to a pre-existing browser — the documented fallback, and
-no infra dependency for re-recording.
+Note on browser verification: the fennec harness connects through
+`BROWSER_CDP_URL=ws://127.0.0.1:9222` (a root-path WebSocket). Earlier this
+host had nothing listening there, so E2E verification died with ECONNREFUSED
+before the app was ever loaded ("blank page"). `:9222` is now served by a
+self-restarting CDP shim: headless Chromium on internal `:9333` behind a
+root-path WebSocket proxy on `:9222` (`/tmp/opencode/cdp-supervisor.sh`;
+Chromium serves its debugger at `/devtools/browser/<id>`, not `/`, hence the
+proxy). The demo script keeps using Playwright's self-launched Chromium, so
+re-recording never depends on that infra.
 
 ## Status
 

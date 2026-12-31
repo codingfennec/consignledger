@@ -25,3 +25,5 @@
 - run #81: CSV import and export round-trip
 - run #82: Docs, regression sweep, demo recording (docs/demo.webm)
 - run #83: Hardened boot — SPA fallback reads dist/index.html lazily so a missing/unbuilt dist/ can never crash listen; /api/health stays 200 on a fresh checkout (fixes preview probe connection-refused)
+- run #83: Fix /api/health preview check
+- run #83: Browser E2E harness fix — app verified rendering cleanly through the harness's CDP path (1280px + 390px, zero console/page/network errors); host CDP shim documented (self-restarting Chromium :9333 behind a root-path WS proxy on :9222, which the harness's BROWSER_CDP_URL requires)

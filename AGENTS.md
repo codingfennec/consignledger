@@ -147,5 +147,13 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   tabular numerals. No raw browser defaults on any control.
 - **Responsive:** desktop ≥1024px two-panel grid; <640px hides secondary table
   columns; page never scrolls horizontally.
+- **Browser E2E:** the fennec harness verifies the staged app through
+  `BROWSER_CDP_URL=ws://127.0.0.1:9222` (root-path WebSocket). If nothing
+  listens there, verification dies with ECONNREFUSED before the app loads
+  (reported as "blank page"). Host shim: self-restarting headless Chromium on
+  internal `:9333` behind a root-path WS proxy on `:9222`
+  (`/tmp/opencode/cdp-supervisor.sh`). In-repo tests stay browser-free
+  (`npm test`); manual browser checks run Playwright from `/home/anas` at
+  1280px and 390px.
 - **Seed data:** real book titles/ISBNs and shop-like consignor names only.
 - **Commits:** small increments; build + smoke before finishing a step.
