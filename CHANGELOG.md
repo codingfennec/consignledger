@@ -20,3 +20,4 @@
 - run #78: Auth, hashed passwords, roles
 - run #79: Aging and markdown scheduler
 - run #80: UI views — tabbed nav (Ledger/Consignors/Statements/Intake); consignor roster with balances + search/sort + per-consignor item detail; statements view with saved list and line-level reconciliation detail (CSV/JSON export); intake forms (consignor + item) with idempotent duplicate notices; verified at 1280px and 390px
+- run #80: UI: consignor, statement, and intake views

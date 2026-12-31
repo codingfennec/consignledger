@@ -188,6 +188,36 @@ try {
   expect(await req("POST", "/api/statements", { consignorId: "abc" }, owner), 400, "POST statements bad consignorId → 400");
   expect(await req("GET", "/api/statements/999999"), 404, "GET missing statement → 404");
 
+  // --- Inventory CSV export + import (round-trip surface) ------------------
+  const itemsCsv = await req("GET", "/api/items.csv");
+  expect(itemsCsv, 200, "GET /api/items.csv");
+  if (!itemsCsv.text.startsWith("consignor,base_pct,isbn,title")) fail("items.csv missing expected header");
+
+  // Malformed rows → 400 with line numbers; nothing is credited.
+  const csvHeader = "consignor,base_pct,isbn,title,category,condition,asking_cents,accession";
+  const badCsv = await req("POST", "/api/items/import", { csv: `${csvHeader}\nNobody,50,123,X,manuals,Fine,1.5,` }, owner);
+  expect(badCsv, 400, "POST /api/items/import malformed → 400");
+  if (!badCsv.json?.errors?.some((e) => e.line === 2)) fail("import errors missing line numbers");
+  const recount2 = await req("GET", "/api/items?limit=200");
+  if (recount2.json.items.some((it) => it.isbn === "123")) fail("malformed import credited a row");
+
+  // Valid import → 201; re-import of the same rows → 400 duplicates, no double-credit.
+  const goodCsv = `${csvHeader}\nFern & Fold Books,50,9781234567029,The CSV Companion,manuals,Good,1500,FF-CSV`;
+  const imported = await req("POST", "/api/items/import", { csv: goodCsv }, owner);
+  expect(imported, 201, "POST /api/items/import valid → 201");
+  if (imported.json?.itemsCreated !== 1) fail(`import created ${imported.json?.itemsCreated} items, want 1`);
+  expect(await req("POST", "/api/items/import", { csv: goodCsv }, owner), 400, "POST re-import duplicate rows → 400");
+  const afterDup = await req("GET", "/api/items?limit=200");
+  if (afterDup.json.items.filter((it) => it.isbn === "9781234567029").length !== 1) fail("duplicate import double-credited");
+
+  // Staff is read-mostly: import is owner-gated.
+  const staff = await req("POST", "/api/auth/login", { username: "staff", password: "staff-pw" });
+  expect(await req("POST", "/api/items/import", { csv: goodCsv }, staff.setCookie), 403, "POST /api/items/import staff → 403");
+
+  // Exported CSV carries the imported row (round-trip: export → re-import is a no-op).
+  const csvBack = await req("GET", "/api/items.csv");
+  if (!csvBack.text.includes("9781234567029")) fail("items.csv export missing imported row");
+
   child.kill("SIGTERM");
   rmSync(tmp, { recursive: true, force: true });
   console.log("CONTRACT OK");

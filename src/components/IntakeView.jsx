@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createConsignor, createItem } from "../api.js";
+import { createConsignor, createItem, importItemsCsv, itemsCsvUrl } from "../api.js";
 import { dollarsToCents, formatCents } from "../lib/money.js";
 
 const CATEGORIES = ["fiction", "nonfiction", "classics", "sci-fi", "children", "mystery", "poetry", "reference"];
@@ -28,6 +28,43 @@ export default function IntakeView({ consignors, canWrite = true, onIntaken }) {
   const [iAccession, setIAccession] = useState("");
   const [iBusy, iSetBusy] = useState(false);
   const [iResult, iSetResult] = useState(null);
+
+  const [csvText, setCsvText] = useState("");
+  const [csvBusy, csvSetBusy] = useState(false);
+  const [csvResult, csvSetResult] = useState(null); // {tone, text, rows}
+
+  async function submitCsv(e) {
+    e.preventDefault();
+    if (!csvText.trim()) {
+      csvSetResult({ tone: "error", text: "Paste CSV text or choose a .csv file first." });
+      return;
+    }
+    csvSetBusy(true);
+    csvSetResult(null);
+    try {
+      const r = await importItemsCsv(csvText);
+      csvSetResult({
+        tone: "ok",
+        text: `Imported ${r.itemsCreated} item(s)${r.consignorsCreated ? ` and ${r.consignorsCreated} new consignor(s)` : ""} — intake is zero-cent, nothing was credited yet.`,
+        rows: [],
+      });
+      setCsvText("");
+      onIntaken?.();
+    } catch (err) {
+      csvSetResult({ tone: "error", text: err.message || "Import failed", rows: err.rowErrors ?? [] });
+    } finally {
+      csvSetBusy(false);
+    }
+  }
+
+  function onCsvFile(e) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => setCsvText(String(reader.result ?? ""));
+    reader.onerror = () => csvSetResult({ tone: "error", text: `Could not read ${file.name}.`, rows: [] });
+    reader.readAsText(file);
+  }
 
   async function submitConsignor(e) {
     e.preventDefault();
@@ -156,6 +193,48 @@ export default function IntakeView({ consignors, canWrite = true, onIntaken }) {
                   title={locked ? lockNote : "Intake one physical copy"}>
             {iBusy ? "Intaking…" : locked ? "Intake (owner only)" : consignors.length ? "Intake item" : "Add a consignor first"}
           </button>
+        </form>
+      </section>
+      <section className="table-card" aria-label="Bulk CSV import and export">
+        <h2 className="section-title">Bulk CSV</h2>
+        <p className="aging-note">
+          Header: consignor,base_pct,isbn,title,category,condition,asking_cents,accession. Malformed rows are
+          reported with line numbers and nothing is imported; re-importing is rejected, never double-credited.
+        </p>
+        <form className="intake-form" onSubmit={submitCsv}>
+          <label className="field field-wide">
+            <span className="field-label">CSV file</span>
+            <input type="file" accept=".csv,text/csv" onChange={onCsvFile} disabled={locked || csvBusy} />
+          </label>
+          <label className="field field-wide">
+            <span className="field-label">…or paste CSV text</span>
+            <textarea rows={6} value={csvText} onChange={(e) => setCsvText(e.target.value)}
+                      placeholder={"consignor,base_pct,isbn,title,category,condition,asking_cents,accession\nMarisol Ortega,55,9780441013593,Dune,sci-fi,Fine,1250,ACC-1"}
+                      disabled={locked || csvBusy} />
+          </label>
+          {locked && <p className="stmt-readonly" title={lockNote}>{lockNote}</p>}
+          {csvResult && (
+            <div className="field-wide">
+              <Notice tone={csvResult.tone}>{csvResult.text}</Notice>
+              {csvResult.rows?.length > 0 && (
+                <ul className="csv-errors" aria-label="Malformed rows">
+                  {csvResult.rows.map((row, i) => (
+                    <li key={i}><span className="csv-line">line {row.line}</span> {row.message}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          )}
+          <div className="csv-actions">
+            <button type="submit" className="btn btn-primary" disabled={csvBusy || locked}
+                    title={locked ? lockNote : "Import all rows atomically"}>
+              {csvBusy ? "Importing…" : locked ? "Import (owner only)" : "Import CSV"}
+            </button>
+            <a className="btn" href={itemsCsvUrl()} download="items.csv"
+               title="Download the full inventory as CSV (round-trips with this import)">
+              Download items CSV
+            </a>
+          </div>
         </form>
       </section>
     </div>

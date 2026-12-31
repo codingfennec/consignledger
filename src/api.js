@@ -67,6 +67,26 @@ export async function createItem({ consignor, isbn, title, category, condition, 
   return res.json();
 }
 
+// Bulk inventory CSV: export download is a plain GET; import posts the text.
+export function itemsCsvUrl() {
+  return "/api/items.csv";
+}
+
+export async function importItemsCsv(csv) {
+  const res = await fetch("/api/items/import", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ csv }),
+  });
+  const data = await res.json();
+  if (!res.ok) {
+    const err = new Error(data.error || `Import failed (${res.status})`);
+    err.rowErrors = data.errors ?? [];
+    throw err;
+  }
+  return data;
+}
+
 // --- Aging & markdown scheduler --------------------------------------------
 
 export async function fetchProposals(status = "proposed", signal) {

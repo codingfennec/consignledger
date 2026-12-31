@@ -324,6 +324,22 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .intake-form .btn { justify-self: start; }
 .field-optional { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
+/* Bulk CSV import card */
+.csv-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
+.csv-actions .btn { text-decoration: none; }
+.csv-errors {
+  margin: 10px 0 0;
+  padding: 10px 12px 10px 30px;
+  list-style: decimal;
+  border: 1px solid rgba(143, 59, 33, 0.35);
+  border-radius: 8px;
+  background: rgba(143, 59, 33, 0.05);
+  max-height: 180px;
+  overflow-y: auto;
+}
+.csv-errors li { font-size: 12.5px; color: var(--returned); margin: 2px 0; overflow-wrap: anywhere; }
+.csv-line { font-weight: 600; font-variant-numeric: tabular-nums; }
+
 /* Saved statements + detail */
 .saved-title { margin-top: 22px; }
 .stmt-detail {
