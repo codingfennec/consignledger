@@ -11,6 +11,8 @@ README.md
 csvstats/csvstats.py
 csvstats/test_csvstats.py
 data/ledger.db
+data/ledger.db-shm
+data/ledger.db-wal
 index.html
 package-lock.json
 package.json
