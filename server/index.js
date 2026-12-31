@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
+import { pctOf } from "../src/lib/money-core.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 3000;
@@ -25,9 +26,8 @@ app.get("/api/health", async () => ({
   time: new Date().toISOString(),
 }));
 
-// Payout policy for this slice: per line, round half up to the nearest cent.
-// (The full goal formalizes this as an explicit rounding policy + property test.)
-const payoutCents = (gross, pct) => Math.round((gross * pct) / 100);
+// Payout policy lives in src/lib/money-core.js: per line, round half up.
+const payoutCents = (gross, pct) => pctOf(gross, pct);
 
 app.get("/api/summary", async () => {
   const consignors = db

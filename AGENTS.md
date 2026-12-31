@@ -27,9 +27,13 @@ src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states
 src/api.js            fetch wrapper for /api/summary
 src/lib/money.js      cents → display formatting (UI formats, data never floats)
+src/lib/money-core.js pure split math: pctOf/splitPayout/applyDeduction/
+                      resolveRule/computeLine/sumLines — integer cents only,
+                      half-up rounding policy documented in the module header
 src/components/       StatCards, LedgerTable, ConsignorRoster
 src/styles.css        design system tokens per DESIGN.md
 test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
+test/money.mjs        money-core unit tests + property test (sum(lines)==total)
 test/smoke.mjs        headless boot + endpoint assertions
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
