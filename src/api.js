@@ -38,3 +38,25 @@ export async function fetchStatements(signal) {
   if (!res.ok) throw new Error(`Statement list failed (${res.status})`);
   return res.json();
 }
+
+// --- Auth: session login, identity, logout (cookies ride along) -----------
+
+export async function fetchMe(signal) {
+  const res = await fetch("/api/auth/me", { signal });
+  if (!res.ok) throw new Error(`Session check failed (${res.status})`);
+  return (await res.json()).user ?? null;
+}
+
+export async function login(username, password) {
+  const res = await fetch("/api/auth/login", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+  if (!res.ok) throw new Error((await res.json()).error || `Sign in failed (${res.status})`);
+  return (await res.json()).user;
+}
+
+export async function logout() {
+  await fetch("/api/auth/logout", { method: "POST" });
+}

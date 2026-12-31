@@ -39,13 +39,13 @@ src/lib/money.js
 src/main.jsx
 src/styles.css
 start.sh
+test/contract.mjs
 test/golden/disputed-deduction.csv
 test/golden/disputed-deduction.json
 test/golden/mid-quarter-return.csv
 test/golden/mid-quarter-return.json
 test/golden/zero-sale.csv
 test/golden/zero-sale.json
-test/contract.mjs
 test/intake.mjs
 test/ledger.mjs
 test/money.mjs

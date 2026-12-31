@@ -89,12 +89,9 @@ app.post("/api/auth/logout", (req, reply) => {
   return reply.header("set-cookie", clearSessionCookie).send({ ok: true });
 });
 
-// Current session identity (null in open dev mode means "dev" owner).
-app.get("/api/auth/me", async (req, reply) => {
-  const user = readSessionUser(req, auth);
-  if (!user) return reply.code(401).send({ error: "not signed in" });
-  return { user };
-});
+// Current session identity: 200 with user null when signed out (a check,
+// not an error — keeps the SPA's initial load free of failed requests).
+app.get("/api/auth/me", async (req) => ({ user: readSessionUser(req, auth) ?? null }));
 
 // Payout policy lives in src/lib/money-core.js: per line, round half up.
 const payoutCents = (gross, pct) => pctOf(gross, pct);

@@ -87,7 +87,8 @@ try {
     "anonymous POST /api/statements → 401");
   expect(await req(BASE, "POST", "/api/items", { consignor: "x", isbn: "9781234567012", title: "T", category: "fiction", condition: "Good", askingCents: 500 }), 401,
     "anonymous POST /api/items → 401");
-  expect(await req(BASE, "GET", "/api/auth/me"), 401, "anonymous GET /api/auth/me → 401");
+  expect(await req(BASE, "GET", "/api/auth/me"), 200, "anonymous GET /api/auth/me → 200");
+  if ((await req(BASE, "GET", "/api/auth/me")).json?.user !== null) fail("anonymous me should report user null");
 
   // --- Bad credentials are refused (uniform 401, no enumeration) ------------
   expect(await req(BASE, "POST", "/api/auth/login", { username: "owner", password: "wrong" }), 401, "login wrong password → 401");
@@ -121,7 +122,9 @@ try {
 
   // --- Logout kills the session ---------------------------------------------
   expect(await req(BASE, "POST", "/api/auth/logout", undefined, ownerCookie), 200, "logout → 200");
-  expect(await req(BASE, "GET", "/api/auth/me", undefined, ownerCookie), 401, "after logout /api/auth/me → 401");
+  const afterLogout = await req(BASE, "GET", "/api/auth/me", undefined, ownerCookie);
+  expect(afterLogout, 200, "after logout /api/auth/me → 200");
+  if (afterLogout.json?.user !== null) fail("revoked session still reports a user");
   expect(await req(BASE, "POST", "/api/statements", { consignorId: 1, periodStart: today, periodEnd: today }, ownerCookie), 401, "after logout POST statement → 401");
 
   // --- Session expiry (250ms TTL server): valid now, dead shortly -----------
@@ -129,7 +132,9 @@ try {
   expect(short, 200, "short-TTL login → 200");
   expect(await req(SHORT_BASE, "GET", "/api/auth/me", undefined, short.setCookie), 200, "short-TTL me before expiry → 200");
   await new Promise((r) => setTimeout(r, 500));
-  expect(await req(SHORT_BASE, "GET", "/api/auth/me", undefined, short.setCookie), 401, "expired session → 401");
+  const expired = await req(SHORT_BASE, "GET", "/api/auth/me", undefined, short.setCookie);
+  expect(expired, 200, "expired session /api/auth/me → 200");
+  if (expired.json?.user !== null) fail("expired session still reports a user");
 
   // --- No plaintext secrets: bcrypt hashes only, never the password ---------
   const db = new Database(DB_PATH, { readonly: true });

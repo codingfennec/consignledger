@@ -1,5 +1,6 @@
 # Changelog
 
+- run #78: Session auth — bcrypt-hashed passwords (bcryptjs) + HMAC session cookies, secrets from env vars only (`.env.example`); migration v6 `users` table (owner/staff roles); owner-only mutations (statement generation gated, staff read-mostly → 403); logout revocation + session expiry regression tests (`test/auth.mjs`); SPA sign-in card, role badges, read-only statement note; open dev mode when auth env unset
 - run #76: Statement generator — `server/statements.js` reconciles ledger events + split rules into footed period statements (sale/return/adjustment lines, markdown/intake excluded); exact footing identities (`payout === Σ net === share − deductions`); CSV + JSON exports that agree on amounts; idempotent persistence into statements/statement_lines; endpoints `/api/statements/preview`, `POST /api/statements`, `/api/statements`, `/api/statements/:id[.csv|.json]`; SPA Statements panel (generate/save/export); golden-file tests for disputed-deduction, zero-sale, mid-quarter-return (`test/golden/*`); fixed a seed rule with a null-kind deduction that crashed resolution
 - run #75: Split-rules engine — `server/split-rules.js` resolves effective splits (base % → category override → priority desc → id asc) with typed deductions (damage/handling/returns), documented precedence, pure resolution; GET /api/split/resolve preview endpoint; test/split-rules.mjs (precedence, deductions by type, determinism, purity, DB-backed)
 - run #70: full schema (7 tables) + reversible idempotent migrations + rich seed with edge cases
@@ -14,3 +15,4 @@
 - run #75: Split-rules engine
 - run #76: Statement generator + golden files
 - run #77: REST API + contract tests — GET/POST /api/consignors, GET/POST /api/items (idempotent intake: duplicate → 409, validation → 400); SPA loads summary + consignors + items in parallel; test/contract.mjs curl-based contract suite (happy paths, validation errors, full e2e: intake → lifecycle → footed statement)
+- run #77: REST API + contract tests

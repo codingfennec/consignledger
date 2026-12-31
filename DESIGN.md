@@ -102,3 +102,16 @@ shared styled system — consignor `<select>` + two `<input type="date">` + a
 primary button in one aligned row (stacked <768px). Secondary Share/Deductions
 columns hide <640px so the page never scrolls horizontally. Empty periods show
 the empty state ("No movements this period"), never a blank table.
+
+## 9. Session & roles
+
+Auth surfaces stay in the ledger's voice. The masthead carries a compact
+session bar: a role badge (`owner` in sold green, `staff` in on-shelf gold,
+`dev mode` in ink-soft) plus a small Sign out button (full 44px touch target
+on mobile). Signed out, a centered sign-in card replaces the dashboard —
+same styled inputs, one primary button, and a one-line note ("Owner generates
+statements; staff reads the ledger."). Bad credentials surface inline in
+`error-detail`, never as a browser alert. In read-mostly roles the statement
+Save button is visibly disabled with a tooltip and a quiet note explaining the
+owner requirement — the UI mirrors the server's 403s, so nothing looks broken
+when it is deliberately gated.

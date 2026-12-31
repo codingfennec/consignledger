@@ -24,6 +24,9 @@ server/migrations.js  ordered reversible migrations (up/down), INTEGER cents;
                       append-only audit_log triggers
 server/db.js          openDb + idempotent migrateUp/migrateDown runner (FKs
                       toggled off around each migration for table rebuilds)
+server/auth.js        bcrypt password hashing + HMAC session cookies + owner/staff
+                      role gate (async preHandler); secrets env-only (.env.example);
+                      open dev mode (acts as owner) when AUTH_OWNER_PASSWORD unset
 server/seed.js        idempotent seed: 8 consignors, ~200 items, edge cases
 server/migrate.js     CLI: migrate up|down|status
 server/seed-cli.js    CLI: seed + report counts
@@ -68,6 +71,9 @@ test/split-rules.mjs  engine tests: override precedence, deductions by type,
                       determinism, purity, DB-backed resolution vs seed
 test/statements.mjs   golden-file tests (disputed-deduction, zero-sale,
                       mid-quarter-return) + footing + CSV/JSON agreement
+test/auth.mjs         auth regression: login/logout, wrong credentials, tampered
+                      cookie, session expiry (short SESSION_TTL_MS), staff 403 on
+                      mutations, bcrypt-hash-only storage
 test/golden/          byte-stable golden JSON + CSV per case (fixed dates)
 test/contract.mjs     curl-based REST contract tests vs a live server: happy
                       paths, validation errors (400), duplicates (409), and a
@@ -91,6 +97,7 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   ledger event (sale +cents / return −cents / markdown price cut) + one
   audit_log row. audit_log is append-only — DB triggers abort UPDATE/DELETE.
 - **Split rules:** precedence is category override > consignor-base rule > base pct; then priority desc, then id asc. Typed deductions (damage/handling/returns) apply to the consignor share, capped at it, net clamped to 0. `server/split-rules.js` documents the order; resolution is pure.
+- **Auth:** bcrypt hashes only in `users` (migration v6); HMAC-signed HttpOnly session cookies with `SESSION_SECRET` — env vars only, never in the repo (`.env.example`). Owner = all writes incl. statement generation; staff = read-mostly (403 on every POST). Logout revokes server-side; expired/tampered cookies are rejected. Open dev mode (acts as owner) when `AUTH_OWNER_PASSWORD` is unset, reported via `authEnabled` on `/api/health` + `/api/summary`. Gotcha: Fastify **sync** preHandlers must call `done()` or the request hangs — the role gate is async.
 - **Statements:** a period statement is derived from the ledger + rule set and must foot exactly — per line `net === share − deduction`, and `payout === Σ net === share − deductions` (integer cents). Sales credit the effective split; returns reverse the line to zero; disputed adjustments reduce payout and mark the statement `disputed`; markdown/intake carry no payout. `assertFooted` guards every export/persist. CSV and JSON exports agree on amounts; golden files in `test/golden/` lock the shape (fixed dates → byte-stable).
 - **Design:** follow `DESIGN.md` — warm paper/ink neutrals, single ledger-red
   accent (`#9a3c22`), Fraunces display + Inter text, ruled ledger tables with

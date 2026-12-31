@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchSummary, fetchConsignors, fetchItems } from "./api.js";
+import { fetchSummary, fetchConsignors, fetchItems, fetchMe, login, logout } from "./api.js";
 import StatCards from "./components/StatCards.jsx";
 import LedgerTable from "./components/LedgerTable.jsx";
 import ConsignorRoster from "./components/ConsignorRoster.jsx";
@@ -31,21 +31,63 @@ function ErrorBanner({ message, onRetry }) {
   );
 }
 
+// Session sign-in card (auth mode only). Styled like the ledger forms.
+function LoginCard({ onSignedIn }) {
+  const [username, setUsername] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      onSignedIn(await login(username.trim(), password));
+    } catch (err) {
+      setError(err.message || "Sign in failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <form className="login-card" onSubmit={submit} aria-label="Sign in">
+      <h2 className="section-title">Sign in</h2>
+      <p className="login-note">Owner generates statements; staff reads the ledger.</p>
+      <label className="field">
+        <span className="field-label">Username</span>
+        <input type="text" value={username} onChange={(e) => setUsername(e.target.value)}
+               autoComplete="username" required />
+      </label>
+      <label className="field">
+        <span className="field-label">Password</span>
+        <input type="password" value={password} onChange={(e) => setPassword(e.target.value)}
+               autoComplete="current-password" required />
+      </label>
+      {error && <p className="error-detail" role="alert">{error}</p>}
+      <button type="submit" className="btn btn-primary" disabled={busy}>{busy ? "Signing in…" : "Sign in"}</button>
+    </form>
+  );
+}
+
 export default function App() {
   const [summary, setSummary] = useState(null);
   const [items, setItems] = useState([]);
   const [consignors, setConsignors] = useState([]);
+  const [user, setUser] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    Promise.all([fetchSummary(), fetchConsignors(), fetchItems()])
-      .then(([summaryData, consignorsData, itemsData]) => {
+    Promise.all([fetchSummary(), fetchConsignors(), fetchItems(), fetchMe()])
+      .then(([summaryData, consignorsData, itemsData, me]) => {
         setSummary(summaryData);
         setConsignors(consignorsData.consignors);
         setItems(itemsData.items);
+        setUser(me);
       })
       .catch((err) => setError(err.message || "Network error"))
       .finally(() => setLoading(false));
@@ -53,26 +95,46 @@ export default function App() {
 
   useEffect(load, [load]);
 
+  const authEnabled = summary?.authEnabled === true;
+  const needsLogin = authEnabled && !user;
+  const roleLabel = user?.role ?? (authEnabled ? null : "dev");
+
+  async function signOut() {
+    await logout();
+    setUser(null);
+  }
+
   return (
     <div className="page">
       <header className="masthead">
         <div className="masthead-inner">
-          <h1 className="wordmark">Consignment<span className="wordmark-accent">Ledger</span></h1>
-          <p className="tagline">Intake · splits · payout statements for the shop floor</p>
+          <div>
+            <h1 className="wordmark">Consignment<span className="wordmark-accent">Ledger</span></h1>
+            <p className="tagline">Intake · splits · payout statements for the shop floor</p>
+          </div>
+          {roleLabel && (
+            <div className="session-bar">
+              <span className={`badge badge-role-${user ? user.role : "dev"}`} title={user ? `Signed in as ${user.username}` : "Open dev mode — no sign-in required"}>
+                {user ? `${user.username} · ${user.role}` : "dev mode"}
+              </span>
+              {user && <button type="button" className="btn btn-small" onClick={signOut}>Sign out</button>}
+            </div>
+          )}
         </div>
       </header>
 
       <main className="content">
         {loading && <LoadingSkeleton />}
         {!loading && error && <ErrorBanner message={error} onRetry={load} />}
-        {!loading && !error && summary && (
+        {!loading && !error && needsLogin && <LoginCard onSignedIn={setUser} />}
+        {!loading && !error && !needsLogin && summary && (
           <>
             <StatCards totals={summary.totals} />
             <div className="panel-grid">
               <LedgerTable items={items} />
               <ConsignorRoster rows={summary.byConsignor} />
             </div>
-            <StatementsPanel consignors={consignors} />
+            <StatementsPanel consignors={consignors} canWrite={roleLabel === "owner"} />
           </>
         )}
       </main>

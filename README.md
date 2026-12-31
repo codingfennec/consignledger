@@ -62,9 +62,28 @@ Golden-file tests (`test/statements.mjs` + `test/golden/*`) cover a
 disputed-deduction case, a zero-sale consignor, and a mid-quarter return, and
 assert CSV/JSON agreement on every amount.
 
+## Auth & Roles
+
+Session login with bcrypt-hashed passwords (bcryptjs, cost 10) and
+HMAC-signed HttpOnly session cookies. **Secrets come from env vars only** —
+copy `.env.example` to `.env` and fill real values; nothing plaintext lives
+in the repo, and the `users` table stores hashes only.
+
+- `POST /api/auth/login` `{username, password}` → session cookie; uniform
+  401 on bad credentials (no user enumeration).
+- `POST /api/auth/logout` → revokes the session server-side and clears the cookie.
+- `GET /api/auth/me` → `{user: {username, role} | null}` (a check, never an error).
+
+Roles gate mutations: **owner** has full write access including statement
+generation; **staff** is read-mostly — every `POST` returns 403. Without
+`AUTH_OWNER_PASSWORD` the app runs in open dev mode (acts as owner) so local
+smoke runs stay easy; `/api/health` and `/api/summary` report `authEnabled`.
+`test/auth.mjs` regression-tests login, wrong credentials, logout revocation,
+tampered cookies, session expiry (short `SESSION_TTL_MS`), and the staff 403s.
+
 ## Next milestones
 
-Aging/markdown scheduler, auth + roles (hashed passwords, env session secrets,
-owner-vs-staff gating), reversible migrations for future schema changes, and a
-recorded demo. Split-rules, idempotent intake, the append-only audit log, and
-CSV/JSON statement exports with golden-file tests are in place.
+Aging/markdown scheduler and a recorded demo remain. Split-rules, idempotent
+intake, the append-only audit log, CSV/JSON statement exports with
+golden-file tests, and auth with hashed passwords + env session secrets +
+owner-vs-staff gating are in place.

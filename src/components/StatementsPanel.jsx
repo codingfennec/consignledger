@@ -18,7 +18,7 @@ function currentQuarter() {
   };
 }
 
-export default function StatementsPanel({ consignors }) {
+export default function StatementsPanel({ consignors, canWrite = true }) {
   const quarter = currentQuarter();
   const [consignorId, setConsignorId] = useState(consignors[0]?.id ?? "");
   const [start, setStart] = useState(quarter.start);
@@ -87,6 +87,11 @@ export default function StatementsPanel({ consignors }) {
         <button type="button" className="btn btn-primary" onClick={generate} disabled={busy || !consignorId}>
           {busy ? "Building…" : "Generate"}
         </button>
+        {!canWrite && (
+          <p className="stmt-readonly" title="Statement generation is an owner action">
+            Read-only role: staff can preview statements, but only the owner can save them.
+          </p>
+        )}
       </div>
 
       {error && <p className="error-detail" role="alert">{error}</p>}
@@ -137,8 +142,9 @@ export default function StatementsPanel({ consignors }) {
             </table>
           )}
           <div className="stmt-actions">
-            <button type="button" className="btn" onClick={save} disabled={busy || !!savedId}>
-              {savedId ? `Saved #${savedId}` : "Save statement"}
+            <button type="button" className="btn" onClick={save} disabled={busy || !!savedId || !canWrite}
+                    title={canWrite ? "Persist the footed statement" : "Owner role required to save statements"}>
+              {savedId ? `Saved #${savedId}` : canWrite ? "Save statement" : "Save (owner only)"}
             </button>
             {savedId && (
               <span className="stmt-links">
