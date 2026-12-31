@@ -18,3 +18,4 @@
 - run #77: REST API + contract tests — GET/POST /api/consignors, GET/POST /api/items (idempotent intake: duplicate → 409, validation → 400); SPA loads summary + consignors + items in parallel; test/contract.mjs curl-based contract suite (happy paths, validation errors, full e2e: intake → lifecycle → footed statement)
 - run #77: REST API + contract tests
 - run #78: Auth, hashed passwords, roles
+- run #79: Aging and markdown scheduler

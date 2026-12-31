@@ -17,6 +17,8 @@ data/ledger.db-wal
 index.html
 package-lock.json
 package.json
+server/aging-store.js
+server/aging.js
 server/auth.js
 server/db.js
 server/index.js
@@ -32,6 +34,7 @@ server/split-rules.js
 server/statements.js
 src/App.jsx
 src/api.js
+src/components/AgingPanel.jsx
 src/components/ConsignorRoster.jsx
 src/components/LedgerTable.jsx
 src/components/StatCards.jsx
@@ -41,6 +44,7 @@ src/lib/money.js
 src/main.jsx
 src/styles.css
 start.sh
+test/aging.mjs
 test/auth.mjs
 test/contract.mjs
 test/golden/disputed-deduction.csv
