@@ -8,7 +8,9 @@
     "dev": "vite",
     "build": "vite build",
     "start": "npm run build && node server/index.js",
-    "test": "node test/smoke.mjs"
+    "migrate": "node server/migrate.js up",
+    "seed": "node server/seed-cli.js",
+    "test": "node test/schema.mjs && node test/smoke.mjs"
   },
   "dependencies": {
     "@fastify/static": "^8.2.0",

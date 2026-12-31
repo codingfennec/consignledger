@@ -1,0 +1,120 @@
+// Ordered, reversible schema migrations. Every money column is INTEGER cents.
+// up/down are idempotent at the runner level (schema_migrations tracking);
+// the SQL itself also uses IF NOT EXISTS / IF EXISTS so re-runs are safe.
+export const migrations = [
+  {
+    version: 1,
+    name: "consignors-and-items",
+    up: `
+      CREATE TABLE IF NOT EXISTS consignors (
+        id INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        contact TEXT,
+        base_pct INTEGER NOT NULL CHECK (base_pct BETWEEN 0 AND 100),
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS items (
+        id INTEGER PRIMARY KEY,
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        isbn TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        condition TEXT NOT NULL CHECK (condition IN ('Fine','Very Good','Good','Fair')),
+        status TEXT NOT NULL CHECK (status IN ('on_shelf','sold','returned','markdown')),
+        asking_cents INTEGER NOT NULL CHECK (asking_cents >= 0),
+        sold_cents INTEGER CHECK (sold_cents IS NULL OR sold_cents >= 0),
+        received_at TEXT NOT NULL,
+        sold_at TEXT,
+        updated_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_items_consignor ON items(consignor_id);
+      CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+      -- Idempotent intake: same consignor + ISBN + condition never double-credits.
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_items_intake ON items(consignor_id, isbn, condition);
+    `,
+    down: `
+      DROP TABLE IF EXISTS items;
+      DROP TABLE IF EXISTS consignors;
+    `,
+  },
+  {
+    version: 2,
+    name: "ledger-events-and-audit",
+    up: `
+      CREATE TABLE IF NOT EXISTS ledger_events (
+        id INTEGER PRIMARY KEY,
+        item_id INTEGER NOT NULL REFERENCES items(id),
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        kind TEXT NOT NULL CHECK (kind IN ('intake','sale','return','markdown','adjustment')),
+        amount_cents INTEGER NOT NULL,
+        occurred_at TEXT NOT NULL,
+        note TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_ledger_item ON ledger_events(item_id);
+      CREATE INDEX IF NOT EXISTS idx_ledger_consignor ON ledger_events(consignor_id);
+      CREATE TABLE IF NOT EXISTS audit_log (
+        id INTEGER PRIMARY KEY,
+        actor TEXT NOT NULL,
+        action TEXT NOT NULL,
+        entity TEXT NOT NULL,
+        entity_id INTEGER,
+        amount_cents INTEGER,
+        at TEXT NOT NULL,
+        note TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_log(entity, entity_id);
+    `,
+    down: `
+      DROP TABLE IF EXISTS audit_log;
+      DROP TABLE IF EXISTS ledger_events;
+    `,
+  },
+  {
+    version: 3,
+    name: "split-rules-and-statements",
+    up: `
+      CREATE TABLE IF NOT EXISTS split_rules (
+        id INTEGER PRIMARY KEY,
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        category TEXT,
+        base_pct INTEGER CHECK (base_pct IS NULL OR (base_pct BETWEEN 0 AND 100)),
+        deduction_kind TEXT CHECK (deduction_kind IS NULL OR deduction_kind IN ('damage','handling','returns')),
+        deduction_pct INTEGER CHECK (deduction_pct IS NULL OR (deduction_pct BETWEEN 0 AND 100)),
+        deduction_cents INTEGER CHECK (deduction_cents IS NULL OR deduction_cents >= 0),
+        priority INTEGER NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        created_at TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_rules_consignor ON split_rules(consignor_id);
+      CREATE TABLE IF NOT EXISTS statements (
+        id INTEGER PRIMARY KEY,
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        period_start TEXT NOT NULL,
+        period_end TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','issued','paid','disputed')),
+        gross_cents INTEGER NOT NULL DEFAULT 0,
+        deductions_cents INTEGER NOT NULL DEFAULT 0,
+        payout_cents INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_statements_period ON statements(consignor_id, period_start, period_end);
+      CREATE TABLE IF NOT EXISTS statement_lines (
+        id INTEGER PRIMARY KEY,
+        statement_id INTEGER NOT NULL REFERENCES statements(id) ON DELETE CASCADE,
+        item_id INTEGER REFERENCES items(id),
+        event_id INTEGER REFERENCES ledger_events(id),
+        kind TEXT NOT NULL,
+        amount_cents INTEGER NOT NULL,
+        deduction_cents INTEGER NOT NULL DEFAULT 0,
+        net_cents INTEGER NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS idx_lines_statement ON statement_lines(statement_id);
+    `,
+    down: `
+      DROP TABLE IF EXISTS statement_lines;
+      DROP TABLE IF EXISTS statements;
+      DROP TABLE IF EXISTS split_rules;
+    `,
+  },
+];

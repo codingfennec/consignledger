@@ -7,6 +7,8 @@ one port, integer-cents money everywhere.
 ## Stack
 
 - **Backend:** Fastify 5 + better-sqlite3 (WAL, file at `data/ledger.db`, gitignored).
+  Tables: `consignors`, `items`, `ledger_events`, `split_rules`, `statements`,
+  `statement_lines`, `audit_log` (+ `schema_migrations`). All money INTEGER cents.
 - **Frontend:** Vite 7 + React 19, fonts bundled via `@fontsource-variable/*`.
 - **Serving:** `npm start` builds the SPA (`vite build` → `dist/`) and Fastify
   serves `dist/` + `/api/*` on `0.0.0.0:$PORT` (default 3000). `allowedHosts: true`.
@@ -15,16 +17,21 @@ one port, integer-cents money everywhere.
 ## Folder map
 
 ```
-server/db.js       schema (consignors, items) + idempotent seed, integer cents
-server/index.js    Fastify: /api/health, /api/summary, static SPA + fallback
-src/main.jsx       entry; imports Fraunces/Inter variable fonts
-src/App.jsx        layout + loading/error/empty/data states
-src/api.js         fetch wrapper for /api/summary
-src/lib/money.js   cents → display formatting (UI formats, data never floats)
-src/components/    StatCards, LedgerTable, ConsignorRoster
-src/styles.css     design system tokens per DESIGN.md
-test/smoke.mjs     headless boot + endpoint assertions
-DESIGN.md          art direction: palette, type, ledger-table archetype, tone
+server/migrations.js  ordered reversible migrations (up/down), INTEGER cents
+server/db.js          openDb + idempotent migrateUp/migrateDown runner
+server/seed.js        idempotent seed: 8 consignors, ~200 items, edge cases
+server/migrate.js     CLI: migrate up|down|status
+server/seed-cli.js    CLI: seed + report counts
+server/index.js       Fastify: /api/health, /api/summary, static SPA + fallback
+src/main.jsx          entry; imports Fraunces/Inter variable fonts
+src/App.jsx           layout + loading/error/empty/data states
+src/api.js            fetch wrapper for /api/summary
+src/lib/money.js      cents → display formatting (UI formats, data never floats)
+src/components/       StatCards, LedgerTable, ConsignorRoster
+src/styles.css        design system tokens per DESIGN.md
+test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
+test/smoke.mjs        headless boot + endpoint assertions
+DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
 
 ## Conventions
