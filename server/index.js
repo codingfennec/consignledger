@@ -9,6 +9,7 @@ import { pctOf } from "../src/lib/money-core.js";
 import { transitionItem, LedgerError, recentAudit } from "./ledger.js";
 import { resolveConsignorSplit } from "./split-rules.js";
 import { addConsignor, addIntakeItem, IntakeError, DuplicateIntakeError } from "./intake.js";
+import { importItemsCsv, itemsToCSV, CsvImportError } from "./csv-import.js";
 import { LIFECYCLE } from "./lifecycle.js";
 import { buildStatement, assertFooted, persistStatement, statementToCSV, statementToJSON, StatementError } from "./statements.js";
 import { scanForProposals, listProposals, acceptProposal, declineProposal, ProposalError } from "./aging-store.js";
@@ -221,6 +222,30 @@ app.post("/api/items", { preHandler: requireOwner }, async (req, reply) => {
     return reply.code(201).send(result);
   } catch (err) {
     return sendIntakeError(reply, err);
+  }
+});
+
+// Inventory CSV export (same header importItemsCsv accepts — round-trip).
+app.get("/api/items.csv", async (req, reply) =>
+  reply
+    .type("text/csv; charset=utf-8")
+    .header("content-disposition", `attachment; filename="items.csv"`)
+    .send(itemsToCSV(db))
+);
+
+// Bulk inventory CSV import: all-or-nothing; malformed rows are reported
+// with their line numbers, nothing is credited on failure. Owner-only.
+app.post("/api/items/import", { preHandler: requireOwner }, async (req, reply) => {
+  const body = req.body ?? {};
+  if (typeof body.csv !== "string" || !body.csv.trim()) {
+    return reply.code(400).send({ error: "csv text is required (POST a JSON body { csv })" });
+  }
+  try {
+    const result = importItemsCsv(db, body.csv, { actor: actorOf(req, auth) });
+    return reply.code(201).send({ ok: true, ...result });
+  } catch (err) {
+    if (err instanceof CsvImportError) return reply.code(400).send({ error: err.message, errors: err.errors });
+    throw err;
   }
 });
 

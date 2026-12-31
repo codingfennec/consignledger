@@ -27,6 +27,7 @@
 
 import { rulesForConsignor, resolveConsignorSplit } from "./split-rules.js";
 import { assertCents } from "../src/lib/money-core.js";
+import { toCSV } from "./csv.js";
 
 export class StatementError extends Error {}
 
@@ -167,11 +168,6 @@ export function statementToJSON(statement) {
   return JSON.stringify(statement, null, 2);
 }
 
-function csvCell(value) {
-  const s = String(value);
-  return /[",\n]/.test(s) ? `"${s.replaceAll('"', '""')}"` : s;
-}
-
 /** CSV transport form: metadata rows, one row per line, a footed TOTAL row. */
 export function statementToCSV(statement) {
   const { consignor, period, status, lines, totals } = statement;
@@ -190,7 +186,7 @@ export function statementToCSV(statement) {
       lines.reduce((s, l) => s + l.amountCents, 0),
       totals.shareCents, totals.deductionsCents, totals.payoutCents],
   ];
-  return rows.map((r) => r.map(csvCell).join(",")).join("\n") + "\n";
+  return toCSV(rows);
 }
 
 /**
