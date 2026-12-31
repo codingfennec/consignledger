@@ -21,7 +21,7 @@ const db = openDb(dbPath); // migrate + seed
 const second = migrateUp(db);
 check(second.length === 0, "migrateUp is idempotent (second run applies nothing)");
 const versions = appliedMigrations(db).map((m) => m.version);
-check(versions.join(",") === "1,2,3,4,5,6", `all migrations applied: [${versions.join(",")}]`);
+check(versions.join(",") === "1,2,3,4,5,6,7", `all migrations applied: [${versions.join(",")}]`);
 
 // --- 2. schema shape: every required table exists ---
 const tables = db

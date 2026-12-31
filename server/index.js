@@ -11,6 +11,7 @@ import { resolveConsignorSplit } from "./split-rules.js";
 import { addConsignor, addIntakeItem, IntakeError, DuplicateIntakeError } from "./intake.js";
 import { LIFECYCLE } from "./lifecycle.js";
 import { buildStatement, assertFooted, persistStatement, statementToCSV, statementToJSON, StatementError } from "./statements.js";
+import { scanForProposals, listProposals, acceptProposal, declineProposal, ProposalError } from "./aging-store.js";
 import { loadAuthConfig, ensureAuthUsers, issueSessionCookie, clearSessionCookie, readSessionUser, revokeSessionCookie, makeRequireOwner, verifyPassword, actorOf } from "./auth.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -265,6 +266,44 @@ app.get("/api/split/resolve", async (req, reply) => {
   });
   return { consignor: { id: consignor.id, basePct: consignor.base_pct }, ...resolution };
 });
+
+// --- Aging & markdown scheduler: bucket stock by age, propose cuts with
+// reason codes; accepting a proposal writes a markdown ledger event.
+
+// Scan listed stock into open proposals (idempotent per item: at most one
+// open proposal each). Owner-only mutation.
+app.post("/api/markdown/scan", { preHandler: requireOwner }, async (req) => scanForProposals(db, { actor: actorOf(req, auth) }));
+
+// List proposals (open by default; ?status=accepted|declined|stale for history).
+app.get("/api/markdown/proposals", async (req, reply) => {
+  const status = typeof req.query.status === "string" && req.query.status ? req.query.status : "proposed";
+  if (!["proposed", "accepted", "declined", "stale"].includes(status)) {
+    return reply.code(400).send({ error: `status must be proposed/accepted/declined/stale (got "${status}")` });
+  }
+  return { proposals: listProposals(db, { status }) };
+});
+
+function proposalAction(fn) {
+  return async (req, reply) => {
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id)) return reply.code(400).send({ error: "proposal id must be an integer" });
+    try {
+      return fn(db, id, { actor: actorOf(req, auth) });
+    } catch (err) {
+      if (err instanceof ProposalError) {
+        return reply.code(err.notFound ? 404 : 409).send({ error: err.message });
+      }
+      if (err instanceof LedgerError) return reply.code(400).send({ error: err.message });
+      throw err;
+    }
+  };
+}
+
+// Accept: drives the lifecycle markdown transition + ledger event, closes the proposal.
+app.post("/api/markdown/proposals/:id/accept", { preHandler: requireOwner }, proposalAction(acceptProposal));
+
+// Decline: closes the proposal, item and ledger untouched.
+app.post("/api/markdown/proposals/:id/decline", { preHandler: requireOwner }, proposalAction(declineProposal));
 
 // Recent audit trail (append-only log, newest first).
 app.get("/api/audit", async (req) => {

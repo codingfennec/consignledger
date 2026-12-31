@@ -283,6 +283,9 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .wordmark { font-size: 22px; }
   .ledger td, .ledger th { padding-left: 8px; padding-right: 8px; }
   .col-asking, .col-pct, .col-share, .col-ded { display: none; }
+  .aging-table .col-days { display: none; }
+  .aging-table .badge { white-space: normal; }
+  .decide-actions { flex-wrap: wrap; justify-content: flex-end; }
   .error-banner { flex-direction: column; align-items: stretch; }
   .btn { min-height: 44px; }
   .btn-small { min-height: 44px; }
@@ -358,3 +361,27 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 }
 .stmt-links { display: inline-flex; gap: 8px; }
 .stmt-links .btn { text-decoration: none; min-height: 36px; padding: 0 12px; }
+
+/* Aging & markdown scheduler */
+.aging-note { margin: 0 0 14px; color: var(--ink-soft); font-size: 13px; }
+.aging-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.aging-scan-result { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.aging-table .col-decide { text-align: right; }
+.decide-actions { display: inline-flex; gap: 6px; }
+.decide-actions .btn { min-height: 34px; padding: 0 10px; font-size: 12px; }
+/* Reason-code badges: aging tones reuse the markdown accent, slow_category
+   the shelf gold, overpriced_vs_comps the returned red. */
+.badge-aging { color: var(--accent); background: var(--accent-wash); }
+.badge-slow_category { color: var(--shelf); background: rgba(138, 109, 47, 0.12); }
+.badge-overpriced_vs_comps { color: var(--returned); background: rgba(143, 59, 33, 0.12); }
+.sr-only {
+  position: absolute; width: 1px; height: 1px;
+  margin: -1px; padding: 0; border: 0;
+  clip: rect(0 0 0 0); overflow: hidden; white-space: nowrap;
+}

@@ -4,6 +4,7 @@ import StatCards from "./components/StatCards.jsx";
 import LedgerTable from "./components/LedgerTable.jsx";
 import ConsignorRoster from "./components/ConsignorRoster.jsx";
 import StatementsPanel from "./components/StatementsPanel.jsx";
+import AgingPanel from "./components/AgingPanel.jsx";
 
 function LoadingSkeleton() {
   return (
@@ -98,6 +99,9 @@ export default function App() {
   const authEnabled = summary?.authEnabled === true;
   const needsLogin = authEnabled && !user;
   const roleLabel = user?.role ?? (authEnabled ? null : "dev");
+  // Open dev mode acts as owner on the API (see server/auth.js), so the UI
+  // grants writes too; with auth on, only the owner role writes.
+  const canWrite = roleLabel === "owner" || !authEnabled;
 
   async function signOut() {
     await logout();
@@ -134,7 +138,8 @@ export default function App() {
               <LedgerTable items={items} />
               <ConsignorRoster rows={summary.byConsignor} />
             </div>
-            <StatementsPanel consignors={consignors} canWrite={roleLabel === "owner"} />
+            <StatementsPanel consignors={consignors} canWrite={canWrite} />
+            <AgingPanel canWrite={canWrite} />
           </>
         )}
       </main>

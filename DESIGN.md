@@ -114,4 +114,17 @@ statements; staff reads the ledger."). Bad credentials surface inline in
 `error-detail`, never as a browser alert. In read-mostly roles the statement
 Save button is visibly disabled with a tooltip and a quiet note explaining the
 owner requirement — the UI mirrors the server's 403s, so nothing looks broken
-when it is deliberately gated.
+when it is deliberately gated. Open dev mode acts as owner everywhere (API and
+UI), so local runs stay fully interactive.
+
+## 10. Aging & markdown panel
+
+The scheduler keeps the ledger-table archetype: one ruled row per proposal —
+item title + consignor/category subline, a reason-code pill (aging tones in
+the markdown accent, `slow_category` in on-shelf gold, `overpriced_vs_comps`
+in returned red, with all matched codes in the tooltip), days-on-shelf in
+tabular numerals, asking → proposed price, and Accept/Decline as compact
+styled buttons. The scan button reports its result inline ("Scanned N items ·
+M new proposals · K swept stale"). <640px hides Days and Asking columns and
+lets reason pills wrap, so the page never scrolls horizontally. Empty state:
+"No open markdowns" with a scan hint.

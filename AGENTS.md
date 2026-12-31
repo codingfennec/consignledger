@@ -12,9 +12,9 @@ one port, integer-cents money everywhere.
 - **Frontend:** Vite 7 + React 19, fonts bundled via `@fontsource-variable/*`.
 - **Serving:** `npm start` builds the SPA (`vite build` → `dist/`) and Fastify
   serves `dist/` + `/api/*` on `0.0.0.0:$PORT` (default 3000). `allowedHosts: true`.
-- **Tests:** `npm test` runs schema/money/intake/ledger/split-rules/statements
-  + `test/contract.mjs` (curl-based REST contract tests against a live server)
-  + `test/smoke.mjs` — pure node, zero browser.
+- **Tests:** `npm test` runs schema/money/intake/ledger/split-rules/statements/
+  aging + `test/contract.mjs` (curl-based REST contract tests against a live
+  server) + `test/smoke.mjs` — pure node, zero browser.
 
 ## Folder map
 
@@ -45,12 +45,22 @@ server/statements.js   period statement generator: reconcile ledger events +
                       rules into footed lines (sale/return/adjustment; markdown
                       + intake excluded); footing identities; CSV/JSON export;
                       idempotent persistence into statements/statement_lines
+server/aging.js        pure aging scheduler: days-on-shelf buckets (fresh /
+                      aging_30d / aging_60d / aging_90d, contiguous half-open),
+                      decay curve (0% <30d, +10%/month, cap 40%), reason codes
+                      (aging_*, slow_category, overpriced_vs_comps), category
+                      comps (median asking) + sell-through stats
+server/aging-store.js  proposal persistence: scan (idempotent via partial
+                      unique index, stale sweep), accept (drives the lifecycle
+                      markdown transition → markdown ledger event + audit rows),
+                      decline (no ledger effect)
 server/index.js       Fastify: /api/health, /api/summary, GET+POST
                       /api/consignors, GET+POST /api/items (idempotent intake:
                       duplicate → 409, validation → 400), POST
                       /api/items/:id/transition, GET /api/audit, GET
                       /api/split/resolve, statement routes (preview/POST/list/
-                      :id/:id.csv/:id.json), static SPA
+                      :id/:id.csv/:id.json), markdown routes (scan/proposals/
+                      accept/decline), static SPA
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states; loads
                       /api/summary + /api/consignors + /api/items in parallel
@@ -60,7 +70,8 @@ src/lib/money.js      cents → display formatting (UI formats, data never float
 src/lib/money-core.js pure split math: pctOf/splitPayout/applyDeduction/
                       resolveRule/computeLine/sumLines — integer cents only,
                       half-up rounding policy documented in the module header
-src/components/       StatCards, LedgerTable, ConsignorRoster, StatementsPanel
+src/components/       StatCards, LedgerTable, ConsignorRoster, StatementsPanel,
+                      AgingPanel (scan → accept/decline proposals, reason badges)
 src/styles.css        design system tokens per DESIGN.md
 test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
 test/money.mjs        money-core unit tests + property test (sum(lines)==total)
@@ -71,6 +82,9 @@ test/split-rules.mjs  engine tests: override precedence, deductions by type,
                       determinism, purity, DB-backed resolution vs seed
 test/statements.mjs   golden-file tests (disputed-deduction, zero-sale,
                       mid-quarter-return) + footing + CSV/JSON agreement
+test/aging.mjs        bucket boundaries (29/30, 59/60, 89/90, 119/120), decay
+                      curve, reason codes, scan idempotency + stale sweep,
+                      accept → markdown ledger event, decline → no ledger effect
 test/auth.mjs         auth regression: login/logout, wrong credentials, tampered
                       cookie, session expiry (short SESSION_TTL_MS), staff 403 on
                       mutations, bcrypt-hash-only storage
@@ -97,8 +111,9 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   ledger event (sale +cents / return −cents / markdown price cut) + one
   audit_log row. audit_log is append-only — DB triggers abort UPDATE/DELETE.
 - **Split rules:** precedence is category override > consignor-base rule > base pct; then priority desc, then id asc. Typed deductions (damage/handling/returns) apply to the consignor share, capped at it, net clamped to 0. `server/split-rules.js` documents the order; resolution is pure.
-- **Auth:** bcrypt hashes only in `users` (migration v6); HMAC-signed HttpOnly session cookies with `SESSION_SECRET` — env vars only, never in the repo (`.env.example`). Owner = all writes incl. statement generation; staff = read-mostly (403 on every POST). Logout revokes server-side; expired/tampered cookies are rejected. Open dev mode (acts as owner) when `AUTH_OWNER_PASSWORD` is unset, reported via `authEnabled` on `/api/health` + `/api/summary`. Gotcha: Fastify **sync** preHandlers must call `done()` or the request hangs — the role gate is async.
+- **Auth:** bcrypt hashes only in `users` (migration v6); HMAC-signed HttpOnly session cookies with `SESSION_SECRET` — env vars only, never in the repo (`.env.example`). Owner = all writes incl. statement generation; staff = read-mostly (403 on every POST). Logout revokes server-side; expired/tampered cookies are rejected. Open dev mode (acts as owner) when `AUTH_OWNER_PASSWORD` is unset, reported via `authEnabled` on `/api/health` + `/api/summary`; the SPA grants writes in dev mode too (matching the API). Gotcha: Fastify **sync** preHandlers must call `done()` or the request hangs — the role gate is async.
 - **Statements:** a period statement is derived from the ledger + rule set and must foot exactly — per line `net === share − deduction`, and `payout === Σ net === share − deductions` (integer cents). Sales credit the effective split; returns reverse the line to zero; disputed adjustments reduce payout and mark the statement `disputed`; markdown/intake carry no payout. `assertFooted` guards every export/persist. CSV and JSON exports agree on amounts; golden files in `test/golden/` lock the shape (fixed dates → byte-stable).
+- **Aging & markdowns:** listed stock is bucketed by days-on-shelf (fresh 0–29d, `aging_30d` 30–59, `aging_60d` 60–89, `aging_90d` 90+ — contiguous half-open buckets; boundary days land in the older bucket). Decay curve: 0% below 30d, +10% per completed month, capped at 40% (integer cents, half-up via `pctOf`). Proposals carry reason codes (`aging_*`; `slow_category` when a category has ≥3 items and <40% sold; `overpriced_vs_comps` when asking ≥ 1.5× the category median; primary precedence overpriced > aging > slow). A partial unique index allows one open proposal per item, so scans are idempotent; proposals for items that left `listed` sweep to `stale`. Accepting drives `transitionItem` → markdown (atomic ledger event + audit rows); declining touches nothing. All markdown routes are owner-gated.
 - **Design:** follow `DESIGN.md` — warm paper/ink neutrals, single ledger-red
   accent (`#9a3c22`), Fraunces display + Inter text, ruled ledger tables with
   tabular numerals. No raw browser defaults on any control.

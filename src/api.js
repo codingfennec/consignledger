@@ -39,6 +39,27 @@ export async function fetchStatements(signal) {
   return res.json();
 }
 
+// --- Aging & markdown scheduler --------------------------------------------
+
+export async function fetchProposals(status = "proposed", signal) {
+  const qs = new URLSearchParams({ status });
+  const res = await fetch(`/api/markdown/proposals?${qs}`, { signal });
+  if (!res.ok) throw new Error((await res.json()).error || `Proposal list failed (${res.status})`);
+  return res.json();
+}
+
+export async function scanMarkdown() {
+  const res = await fetch("/api/markdown/scan", { method: "POST" });
+  if (!res.ok) throw new Error((await res.json()).error || `Scan failed (${res.status})`);
+  return res.json();
+}
+
+export async function decideProposal(id, action) {
+  const res = await fetch(`/api/markdown/proposals/${id}/${action}`, { method: "POST" });
+  if (!res.ok) throw new Error((await res.json()).error || `Could not ${action} the proposal`);
+  return res.json();
+}
+
 // --- Auth: session login, identity, logout (cookies ride along) -----------
 
 export async function fetchMe(signal) {

@@ -81,9 +81,32 @@ smoke runs stay easy; `/api/health` and `/api/summary` report `authEnabled`.
 `test/auth.mjs` regression-tests login, wrong credentials, logout revocation,
 tampered cookies, session expiry (short `SESSION_TTL_MS`), and the staff 403s.
 
+## Aging & markdown scheduler
+
+Listed stock is bucketed by days-on-shelf — fresh (0–29d), `aging_30d`
+(30–59d), `aging_60d` (60–89d), `aging_90d` (90d+) — and a decay curve sets
+the cut: 0% below 30 days, +10% per completed month, capped at 40% (integer
+cents, half-up). Every proposal carries a reason code: `aging_30d` /
+`aging_60d` / `aging_90d`, `slow_category` (weak sell-through), or
+`overpriced_vs_comps` (asking ≥ 1.5× the category median).
+
+- `POST /api/markdown/scan` — propose cuts for aged listed stock (idempotent:
+  one open proposal per item; proposals for sold/returned items sweep to
+  `stale`).
+- `GET /api/markdown/proposals?status=proposed|accepted|declined|stale`
+- `POST /api/markdown/proposals/:id/accept` — drives the lifecycle markdown
+  transition: the item's asking price drops and a **markdown ledger event**
+  (negative cents) plus audit rows are written atomically.
+- `POST /api/markdown/proposals/:id/decline` — close the proposal, item and
+  ledger untouched.
+
+All three are owner-gated (staff → 403). `test/aging.mjs` tests bucket
+boundaries (29/30, 59/60, 89/90, 119/120), the decay curve, reason codes,
+scan idempotency, and the accept→ledger-event flow.
+
 ## Next milestones
 
-Aging/markdown scheduler and a recorded demo remain. Split-rules, idempotent
-intake, the append-only audit log, CSV/JSON statement exports with
-golden-file tests, and auth with hashed passwords + env session secrets +
-owner-vs-staff gating are in place.
+A recorded demo remains. Split-rules, idempotent intake, the append-only
+audit log, CSV/JSON statement exports with golden-file tests, auth with
+hashed passwords + env session secrets + owner-vs-staff gating, and the
+aging/markdown scheduler are in place.

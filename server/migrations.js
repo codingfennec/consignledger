@@ -233,4 +233,37 @@ export const migrations = [
       DROP TABLE IF EXISTS users;
     `,
   },
+  {
+    version: 7,
+    name: "markdown-proposals",
+    // Aging/markdown scheduler: reason-coded proposals for listed stock.
+    // The partial unique index keeps at most one OPEN proposal per item, so
+    // scans are idempotent. Accepting a proposal drives a lifecycle markdown
+    // transition (ledger event + audit row); the proposal row only records
+    // the decision. All amounts INTEGER cents.
+    up: `
+      CREATE TABLE IF NOT EXISTS markdown_proposals (
+        id INTEGER PRIMARY KEY,
+        item_id INTEGER NOT NULL REFERENCES items(id),
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        reason_code TEXT NOT NULL,
+        reasons TEXT NOT NULL,
+        bucket TEXT NOT NULL,
+        days_on_shelf INTEGER NOT NULL,
+        asking_cents INTEGER NOT NULL CHECK (asking_cents >= 0),
+        proposed_cents INTEGER NOT NULL CHECK (proposed_cents >= 0 AND proposed_cents <= asking_cents),
+        status TEXT NOT NULL DEFAULT 'proposed' CHECK (status IN ('proposed','accepted','declined','stale')),
+        created_at TEXT NOT NULL,
+        decided_at TEXT,
+        decided_by TEXT
+      );
+      CREATE INDEX IF NOT EXISTS idx_proposals_status ON markdown_proposals(status);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_open_proposal ON markdown_proposals(item_id) WHERE status = 'proposed';
+    `,
+    down: `
+      DROP INDEX IF EXISTS uq_open_proposal;
+      DROP INDEX IF EXISTS idx_proposals_status;
+      DROP TABLE IF EXISTS markdown_proposals;
+    `,
+  },
 ];

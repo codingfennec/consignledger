@@ -3,6 +3,7 @@
 Auto-generated compact file index (read targeted files/line ranges instead of scanning the repo).
 
 ```text
+.env.example
 .gitignore
 AGENTS.md
 CHANGELOG.md
@@ -16,6 +17,7 @@ data/ledger.db-wal
 index.html
 package-lock.json
 package.json
+server/auth.js
 server/db.js
 server/index.js
 server/intake-cli.js
@@ -39,6 +41,7 @@ src/lib/money.js
 src/main.jsx
 src/styles.css
 start.sh
+test/auth.mjs
 test/contract.mjs
 test/golden/disputed-deduction.csv
 test/golden/disputed-deduction.json
