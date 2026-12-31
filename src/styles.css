@@ -325,6 +325,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
 .field-optional { text-transform: none; letter-spacing: 0; font-weight: 400; }
 
 /* Bulk CSV import card */
+.csv-note { overflow-wrap: anywhere; }
+@media (min-width: 1024px) { .intake-grid .csv-card { grid-column: 1 / -1; } }
 .csv-actions { display: flex; flex-wrap: wrap; gap: 10px; grid-column: 1 / -1; }
 .csv-actions .btn { text-decoration: none; }
 .csv-errors {

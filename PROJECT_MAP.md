@@ -20,6 +20,8 @@ package.json
 server/aging-store.js
 server/aging.js
 server/auth.js
+server/csv-import.js
+server/csv.js
 server/db.js
 server/index.js
 server/intake-cli.js
@@ -50,6 +52,7 @@ start.sh
 test/aging.mjs
 test/auth.mjs
 test/contract.mjs
+test/csv.mjs
 test/golden/disputed-deduction.csv
 test/golden/disputed-deduction.json
 test/golden/mid-quarter-return.csv

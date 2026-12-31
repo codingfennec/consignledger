@@ -65,6 +65,24 @@ Golden-file tests (`test/statements.mjs` + `test/golden/*`) cover a
 disputed-deduction case, a zero-sale consignor, and a mid-quarter return, and
 assert CSV/JSON agreement on every amount.
 
+## CSV import & export (inventory round-trip)
+
+- `GET /api/items.csv` — download the full inventory (header:
+  `consignor,base_pct,isbn,title,category,condition,asking_cents,accession`;
+  `base_pct` is used only when creating a new consignor, default 40).
+- `POST /api/items/import` `{csv}` (owner) — all-or-nothing bulk import.
+  Every row is validated first: malformed rows (bad cents, short ISBN,
+  unknown condition, wrong column count) and duplicates (in-file or already
+  intaken) are reported with **line numbers** and nothing is credited — a
+  failed import can never double-credit. Valid rows create missing
+  consignors and intake items through the same idempotent core.
+- Round-trip: exporting then re-importing preserves cent totals exactly
+  (`test/csv.mjs` asserts item/consignor/event counts and sums of asking
+  cents and ledger amounts match; re-import is rejected, totals unchanged).
+- The SPA Intake tab has a Bulk CSV card: file or paste import, per-line
+  error list, and a `Download items CSV` button. Statement CSV export
+  (`GET /api/statements/:id.csv`) carries a footed TOTAL row.
+
 ## Auth & Roles
 
 Session login with bcrypt-hashed passwords (bcryptjs, cost 10) and

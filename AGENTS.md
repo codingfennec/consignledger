@@ -32,6 +32,14 @@ server/migrate.js     CLI: migrate up|down|status
 server/seed-cli.js    CLI: seed + report counts
 server/intake.js      idempotent intake core: consignor + item keys, duplicate errors
 server/intake-cli.js  CLI: consignor/item intake (--cents integer), duplicate → exit 1
+server/csv.js         quote-aware CSV parser (physical line numbers per record)
+                      + RFC-4180 serializer (csvCell/toCSV); shared by
+                      statements export and inventory import/export
+server/csv-import.js  inventory CSV import/export: parseItemsCsv (all rows
+                      validated, errors carry line numbers), importItemsCsv
+                      (all-or-nothing, creates missing consignors, routes rows
+                      through the idempotent intake core), itemsToCSV export
+                      (same header import accepts → exact round-trip)
 server/lifecycle.js   pure state machine: received→graded→priced→listed→
                       sold|returned|markdown (markdown re-lists, sold→returned,
                       returned terminal); ALLOWED map + canTransition
@@ -56,8 +64,9 @@ server/aging-store.js  proposal persistence: scan (idempotent via partial
                       decline (no ledger effect)
 server/index.js       Fastify: /api/health, /api/summary, GET+POST
                       /api/consignors, GET+POST /api/items (idempotent intake:
-                      duplicate → 409, validation → 400), POST
-                      /api/items/:id/transition, GET /api/audit, GET
+                      duplicate → 409, validation → 400), GET /api/items.csv +
+                      POST /api/items/import (owner; 400 with per-line errors),
+                      POST /api/items/:id/transition, GET /api/audit, GET
                       /api/split/resolve, statement routes (preview/POST/list/
                       :id/:id.csv/:id.json), markdown routes (scan/proposals/
                       accept/decline), static SPA
@@ -65,7 +74,9 @@ src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states; loads
                       /api/summary + /api/consignors + /api/items in parallel
 src/api.js            fetch wrappers: summary, consignors, items (limitable),
-                      statement preview/save/list/detail, intake writes, auth
+                      statement preview/save/list/detail, intake writes,
+                      CSV import (importItemsCsv → err.rowErrors) + items.csv
+                      download URL, auth
 src/lib/money-core.js pure split math: pctOf/splitPayout/applyDeduction/
                       resolveRule/computeLine/sumLines — integer cents only,
                       half-up rounding policy documented in the module header
@@ -108,6 +119,15 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   consignor name (case-insensitive) and consignor + ISBN + condition +
   accession. Duplicates are rejected with a clear error (CLI exit 1) and never
   double-credit; intake ledger events are zero-cent.
+- **CSV:** inventory CSV header is `consignor,base_pct,isbn,title,category,
+  condition,asking_cents,accession` (asking_cents = integer cents, base_pct
+  only used when creating a new consignor, default 40). Import is
+  all-or-nothing: every row is validated first and malformed rows / duplicates
+  are reported with physical line numbers (`{errors:[{line,message}]}`, HTTP
+  400); nothing is credited on failure. Export (`GET /api/items.csv`) uses the
+  same header so export → re-import round-trips exactly (test/csv.mjs asserts
+  cent totals); re-import is rejected, never double-credited. `server/csv.js`
+  is the shared parser/serializer (also used by statement CSV export).
 - **Lifecycle:** item status is `received → graded → priced → listed →
   sold | returned | markdown` (migration v5). Only transitions in
   `server/lifecycle.js` ALLOWED are legal; markdown re-lists, sold→returned

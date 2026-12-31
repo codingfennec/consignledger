@@ -195,9 +195,9 @@ export default function IntakeView({ consignors, canWrite = true, onIntaken }) {
           </button>
         </form>
       </section>
-      <section className="table-card" aria-label="Bulk CSV import and export">
+      <section className="table-card csv-card" aria-label="Bulk CSV import and export">
         <h2 className="section-title">Bulk CSV</h2>
-        <p className="aging-note">
+        <p className="aging-note csv-note">
           Header: consignor,base_pct,isbn,title,category,condition,asking_cents,accession. Malformed rows are
           reported with line numbers and nothing is imported; re-importing is rejected, never double-credited.
         </p>
