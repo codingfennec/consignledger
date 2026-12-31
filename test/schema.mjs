@@ -21,7 +21,7 @@ const db = openDb(dbPath); // migrate + seed
 const second = migrateUp(db);
 check(second.length === 0, "migrateUp is idempotent (second run applies nothing)");
 const versions = appliedMigrations(db).map((m) => m.version);
-check(versions.join(",") === "1,2,3,4", `all migrations applied: [${versions.join(",")}]`);
+check(versions.join(",") === "1,2,3,4,5", `all migrations applied: [${versions.join(",")}]`);
 
 // --- 2. schema shape: every required table exists ---
 const tables = db
@@ -59,6 +59,14 @@ const nameIdx = db
   .prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='uq_consignors_name'")
   .get();
 check(!!nameIdx, "unique consignor name index uq_consignors_name exists");
+
+// --- 4b. lifecycle vocabulary (v5) + append-only audit triggers ---
+const itemsSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='items'").get().sql;
+check(itemsSql.includes("'received','graded','priced','listed','sold','returned','markdown'"),
+  "items.status enforces the lifecycle vocabulary");
+const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all().map((r) => r.name);
+check(triggers.includes("audit_log_no_update") && triggers.includes("audit_log_no_delete"),
+  "audit_log has append-only UPDATE/DELETE triggers");
 
 // --- 5. seed populated: counts + edge cases ---
 const nConsignors = db.prepare("SELECT COUNT(*) n FROM consignors").get().n;

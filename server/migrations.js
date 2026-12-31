@@ -137,4 +137,79 @@ export const migrations = [
       ALTER TABLE items DROP COLUMN accession;
     `,
   },
+  {
+    version: 5,
+    name: "item-lifecycle-and-audit-append-only",
+    // items.status becomes the full lifecycle vocabulary
+    // (received → graded → priced → listed → sold | returned | markdown).
+    // SQLite cannot change a CHECK in place, so the table is rebuilt and
+    // copied: 'on_shelf' maps forward to 'listed'. audit_log gains
+    // append-only triggers (UPDATE/DELETE abort), and ledger_events stays
+    // append-only by convention (engine never updates rows).
+    up: `
+      CREATE TABLE items_v5 (
+        id INTEGER PRIMARY KEY,
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        isbn TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        condition TEXT NOT NULL CHECK (condition IN ('Fine','Very Good','Good','Fair')),
+        status TEXT NOT NULL CHECK (status IN ('received','graded','priced','listed','sold','returned','markdown')),
+        asking_cents INTEGER NOT NULL CHECK (asking_cents >= 0),
+        sold_cents INTEGER CHECK (sold_cents IS NULL OR sold_cents >= 0),
+        received_at TEXT NOT NULL,
+        sold_at TEXT,
+        updated_at TEXT NOT NULL,
+        accession TEXT NOT NULL DEFAULT ''
+      );
+      INSERT INTO items_v5 (id, consignor_id, isbn, title, category, condition, status,
+                            asking_cents, sold_cents, received_at, sold_at, updated_at, accession)
+        SELECT id, consignor_id, isbn, title, category, condition,
+               CASE status WHEN 'on_shelf' THEN 'listed' ELSE status END,
+               asking_cents, sold_cents, received_at, sold_at, updated_at, accession
+        FROM items;
+      DROP TABLE items;
+      ALTER TABLE items_v5 RENAME TO items;
+      CREATE INDEX IF NOT EXISTS idx_items_consignor ON items(consignor_id);
+      CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_items_intake ON items(consignor_id, isbn, condition, accession);
+      CREATE TRIGGER IF NOT EXISTS audit_log_no_update
+      BEFORE UPDATE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'audit_log is append-only: updates are forbidden'); END;
+      CREATE TRIGGER IF NOT EXISTS audit_log_no_delete
+      BEFORE DELETE ON audit_log
+      BEGIN SELECT RAISE(ABORT, 'audit_log is append-only: deletes are forbidden'); END;
+    `,
+    down: `
+      DROP TRIGGER IF EXISTS audit_log_no_delete;
+      DROP TRIGGER IF EXISTS audit_log_no_update;
+      CREATE TABLE items_v4 (
+        id INTEGER PRIMARY KEY,
+        consignor_id INTEGER NOT NULL REFERENCES consignors(id),
+        isbn TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category TEXT NOT NULL,
+        condition TEXT NOT NULL CHECK (condition IN ('Fine','Very Good','Good','Fair')),
+        status TEXT NOT NULL CHECK (status IN ('on_shelf','sold','returned','markdown')),
+        asking_cents INTEGER NOT NULL CHECK (asking_cents >= 0),
+        sold_cents INTEGER CHECK (sold_cents IS NULL OR sold_cents >= 0),
+        received_at TEXT NOT NULL,
+        sold_at TEXT,
+        updated_at TEXT NOT NULL,
+        accession TEXT NOT NULL DEFAULT ''
+      );
+      INSERT INTO items_v4 (id, consignor_id, isbn, title, category, condition, status,
+                            asking_cents, sold_cents, received_at, sold_at, updated_at, accession)
+        SELECT id, consignor_id, isbn, title, category, condition,
+               CASE WHEN status IN ('received','graded','priced','listed') THEN 'on_shelf'
+                    ELSE status END,
+               asking_cents, sold_cents, received_at, sold_at, updated_at, accession
+        FROM items;
+      DROP TABLE items;
+      ALTER TABLE items_v4 RENAME TO items;
+      CREATE INDEX IF NOT EXISTS idx_items_consignor ON items(consignor_id);
+      CREATE INDEX IF NOT EXISTS idx_items_status ON items(status);
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_items_intake ON items(consignor_id, isbn, condition, accession);
+    `,
+  },
 ];

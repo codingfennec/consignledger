@@ -1,7 +1,10 @@
 import { formatCents } from "../lib/money.js";
 
 const STATUS_LABEL = {
-  on_shelf: "On shelf",
+  received: "Received",
+  graded: "Graded",
+  priced: "Priced",
+  listed: "Listed",
   sold: "Sold",
   returned: "Returned",
   markdown: "Markdown",

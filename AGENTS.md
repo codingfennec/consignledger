@@ -17,14 +17,23 @@ one port, integer-cents money everywhere.
 ## Folder map
 
 ```
-server/migrations.js  ordered reversible migrations (up/down), INTEGER cents
-server/db.js          openDb + idempotent migrateUp/migrateDown runner
+server/migrations.js  ordered reversible migrations (up/down), INTEGER cents;
+                      v5 rebuilds items with lifecycle status vocabulary +
+                      append-only audit_log triggers
+server/db.js          openDb + idempotent migrateUp/migrateDown runner (FKs
+                      toggled off around each migration for table rebuilds)
 server/seed.js        idempotent seed: 8 consignors, ~200 items, edge cases
 server/migrate.js     CLI: migrate up|down|status
 server/seed-cli.js    CLI: seed + report counts
 server/intake.js      idempotent intake core: consignor + item keys, duplicate errors
 server/intake-cli.js  CLI: consignor/item intake (--cents integer), duplicate → exit 1
-server/index.js       Fastify: /api/health, /api/summary, static SPA + fallback
+server/lifecycle.js   pure state machine: received→graded→priced→listed→
+                      sold|returned|markdown (markdown re-lists, sold→returned,
+                      returned terminal); ALLOWED map + canTransition
+server/ledger.js      transition engine: validates transitions, atomic status
+                      update + ledger event + audit row; IllegalTransitionError
+server/index.js       Fastify: /api/health, /api/summary, POST
+                      /api/items/:id/transition, GET /api/audit, static SPA
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states
 src/api.js            fetch wrapper for /api/summary
@@ -37,6 +46,8 @@ src/styles.css        design system tokens per DESIGN.md
 test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
 test/money.mjs        money-core unit tests + property test (sum(lines)==total)
 test/intake.mjs       intake idempotency: duplicate rejection, no double-credit, CLI e2e
+test/ledger.mjs       lifecycle matrix, illegal-transition rejection (atomic
+                      no-op), audit rows per mutation, append-only triggers
 test/smoke.mjs        headless boot + endpoint assertions
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
@@ -49,6 +60,12 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   consignor name (case-insensitive) and consignor + ISBN + condition +
   accession. Duplicates are rejected with a clear error (CLI exit 1) and never
   double-credit; intake ledger events are zero-cent.
+- **Lifecycle:** item status is `received → graded → priced → listed →
+  sold | returned | markdown` (migration v5). Only transitions in
+  `server/lifecycle.js` ALLOWED are legal; markdown re-lists, sold→returned
+  is a refund, returned is terminal. `transitionItem` is atomic: status +
+  ledger event (sale +cents / return −cents / markdown price cut) + one
+  audit_log row. audit_log is append-only — DB triggers abort UPDATE/DELETE.
 - **Design:** follow `DESIGN.md` — warm paper/ink neutrals, single ledger-red
   accent (`#9a3c22`), Fraunces display + Inter text, ruled ledger tables with
   tabular numerals. No raw browser defaults on any control.

@@ -47,7 +47,7 @@ const item = addIntakeItem(db, base);
 check(item.created && count("items") === i0.items + 1, "item intaken (ISBN hyphens normalized)");
 check(item.isbn === "9780441013593", "ISBN normalized to 13 digits");
 const row = db.prepare("SELECT status, asking_cents, accession FROM items WHERE id = ?").get(item.itemId);
-check(row.status === "on_shelf" && row.asking_cents === 1250 && row.accession === "ACC-0001", "item stored on_shelf, integer cents, accession kept");
+check(row.status === "received" && row.asking_cents === 1250 && row.accession === "ACC-0001", "item stored at lifecycle 'received', integer cents, accession kept");
 const evt = db.prepare("SELECT kind, amount_cents FROM ledger_events WHERE item_id = ?").get(item.itemId);
 check(evt.kind === "intake" && evt.amount_cents === 0, "intake ledger event is zero-cent (no credit at intake)");
 check(count("audit_log") === i0.audit + 1, "item intake written to audit log");

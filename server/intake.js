@@ -44,7 +44,8 @@ export function addConsignor(db, { name, contact = null, basePct, actor = "cli" 
 }
 
 // Intake one physical copy. Key: (consignor, isbn, condition, accession).
-// Writes an item (status on_shelf) + a zero-cent 'intake' ledger event + audit row.
+// Writes an item at lifecycle status 'received' + a zero-cent 'intake'
+// ledger event + audit row. Lifecycle transitions advance it from there.
 export function addIntakeItem(db, { consignor, isbn, title, category, condition, askingCents, accession = "", actor = "cli" }) {
   const who = String(consignor ?? "").trim();
   if (!who) throw new IntakeError("consignor is required (name of an existing consignor)");
@@ -81,7 +82,7 @@ export function addIntakeItem(db, { consignor, isbn, title, category, condition,
       .prepare(
         `INSERT INTO items (consignor_id, isbn, title, category, condition, status,
                             asking_cents, sold_cents, accession, received_at, sold_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, 'on_shelf', ?, NULL, ?, ?, NULL, ?)`
+         VALUES (?, ?, ?, ?, ?, 'received', ?, NULL, ?, ?, NULL, ?)`
       )
       .run(cid.id, isbn13, cleanTitle, cleanCategory, condition, askingCents, acc, today, now).lastInsertRowid;
     // Intake moves no money: amount 0 keeps the ledger honest (no double-credit).

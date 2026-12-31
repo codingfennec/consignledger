@@ -133,7 +133,7 @@ export function seed(db) {
     };
 
     // --- Generated stock: 193 items across consignors 0..6 ---
-    const statuses = ["sold", "sold", "sold", "on_shelf", "on_shelf", "markdown", "returned"];
+    const statuses = ["sold", "sold", "sold", "listed", "listed", "markdown", "returned"];
     for (let i = 0; i < 193; i++) {
       const ci = i % 7; // spread across the first seven consignors
       const [isbn, title, category] = POOL[(i * 7 + ci) % POOL.length];
@@ -173,7 +173,7 @@ export function seed(db) {
       ["9780394720852", "Selected Poems of Elizabeth Bishop", "poetry", "Fine", 12],
     ]) {
       insItem.run({
-        consignorId: ids.get(7), isbn, title, category, condition, status: "on_shelf",
+        consignorId: ids.get(7), isbn, title, category, condition, status: "listed",
         askingCents: intBetween(500, 1200), soldCents: null,
         receivedAt: daysAgo(rec), soldAt: null, updatedAt: now,
       });

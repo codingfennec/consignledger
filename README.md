@@ -11,6 +11,11 @@ returns, apply per-consignor split rules, and generate period statements.
 - Vite + React SPA: summary stat cards, ledger table, consignor roster,
   with loading/error/empty states. Design language in `DESIGN.md`.
 - One port: `npm start` builds the SPA and serves API + static files together.
+- Ledger event engine: lifecycle transitions (`received → graded → priced →
+  listed → sold | returned | markdown`) validated against an explicit ALLOWED
+  map; every mutation is appended to an audit log that is physically
+  append-only (UPDATE/DELETE triggers abort). `POST /api/items/:id/transition`
+  drives it; `GET /api/audit` shows the trail.
 - Headless smoke test: `npm test` (node fetch only, no browser).
 
 ## Run

@@ -6,12 +6,17 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
 import { pctOf } from "../src/lib/money-core.js";
+import { transitionItem, LedgerError, recentAudit } from "./ledger.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 3000;
-
-const db = openDb();
+// Tests point this at a throwaway DB so the dev ledger stays untouched.
+const DB_PATH = process.env.LEDGER_DB ?? join(root, "data", "ledger.db");
+const db = openDb(DB_PATH);
 const app = Fastify({ logger: false });
+
+// Lifecycle statuses that count as available stock (on shelf, incl. markdowns).
+const ON_SHELF_STATUSES = new Set(["listed", "markdown"]);
 
 app.register(fastStatic, {
   root: join(root, "dist"),
@@ -60,7 +65,7 @@ app.get("/api/summary", async () => {
   }));
 
   const sold = enriched.filter((it) => it.status === "sold");
-  const onShelf = enriched.filter((it) => it.status === "on_shelf");
+  const onShelf = enriched.filter((it) => ON_SHELF_STATUSES.has(it.status));
 
   const byConsignor = consignors.map((c) => {
     const mine = items.filter((it) => it.consignor === c.name);
@@ -70,7 +75,7 @@ app.get("/api/summary", async () => {
       name: c.name,
       basePct: c.base_pct,
       items: mine.length,
-      onShelf: mine.filter((it) => it.status === "on_shelf").length,
+      onShelf: mine.filter((it) => ON_SHELF_STATUSES.has(it.status)).length,
       grossCents,
       payoutCents: payoutCents(grossCents, c.base_pct),
     };
@@ -91,6 +96,34 @@ app.get("/api/summary", async () => {
     byConsignor,
     recent: enriched.slice(0, 8),
   };
+});
+
+// Lifecycle transition: validate + mutate item, append ledger event and
+// audit row atomically. Illegal transitions → 400 with a clear reason.
+app.post("/api/items/:id/transition", async (req, reply) => {
+  const body = req.body ?? {};
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return reply.code(400).send({ error: "item id must be an integer" });
+  try {
+    const result = transitionItem(db, {
+      itemId: id,
+      to: body.to,
+      amountCents: body.amountCents ?? null,
+      askingCents: body.askingCents ?? null,
+      note: body.note ?? null,
+      actor: "api",
+    });
+    return { ok: true, ...result };
+  } catch (err) {
+    if (err instanceof LedgerError) return reply.code(400).send({ error: err.message });
+    throw err;
+  }
+});
+
+// Recent audit trail (append-only log, newest first).
+app.get("/api/audit", async (req) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 200);
+  return { entries: recentAudit(db, limit) };
 });
 
 // SPA fallback: any non-API GET serves index.html.

@@ -1,16 +1,21 @@
-// Headless smoke test: boots the server, checks API + SPA over plain node fetch.
-// No browser dependency. Exits 0 on success, 1 on any failure.
+// Headless smoke test: boots the server against a throwaway DB, checks API +
+// SPA over plain node fetch. No browser dependency. Exits 0 on success, 1 on failure.
 import { spawn } from "node:child_process";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import Database from "better-sqlite3";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = 4517;
 const BASE = `http://127.0.0.1:${PORT}`;
+const tmp = mkdtempSync(join(tmpdir(), "smoke-ledger-"));
+const DB_PATH = join(tmp, "smoke.db");
 
 const child = spawn(process.execPath, [join(root, "server", "index.js")], {
   cwd: root,
-  env: { ...process.env, PORT: String(PORT) },
+  env: { ...process.env, PORT: String(PORT), LEDGER_DB: DB_PATH },
   stdio: ["ignore", "pipe", "pipe"],
 });
 
@@ -21,6 +26,7 @@ function fail(msg) {
   console.error(`FAIL: ${msg}`);
   if (stderr) console.error(stderr.trim());
   child.kill("SIGTERM");
+  rmSync(tmp, { recursive: true, force: true });
   process.exit(1);
 }
 
@@ -56,6 +62,38 @@ try {
   if (!Array.isArray(data.recent) || data.recent.length === 0) fail("summary.recent is empty");
   console.log(`PASS /api/summary → integers, ${data.recent.length} ledger rows`);
 
+  // Lifecycle transition API: a listed item sells (201-free 200 JSON), an
+  // illegal transition is rejected with 400, and the audit trail records both.
+  const reader = new Database(DB_PATH, { readonly: true });
+  const listedId = reader.prepare("SELECT id FROM items WHERE status = 'listed' LIMIT 1").get().id;
+  reader.close();
+  const sold = await fetch(`${BASE}/api/items/${listedId}/transition`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ to: "sold", amountCents: 750, note: "smoke sale" }),
+  });
+  if (sold.status !== 200) fail(`transition sold returned ${sold.status}`);
+  const soldBody = await sold.json();
+  if (!soldBody.ok || soldBody.from !== "listed" || soldBody.to !== "sold" || !soldBody.eventId || !soldBody.auditId) {
+    fail(`transition response unexpected: ${JSON.stringify(soldBody)}`);
+  }
+  console.log("PASS POST /api/items/:id/transition listed → sold");
+  const bad = await fetch(`${BASE}/api/items/${listedId}/transition`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ to: "graded" }),
+  });
+  const badBody = await bad.json();
+  if (bad.status !== 400 || !/illegal transition/i.test(badBody.error ?? "")) {
+    fail(`illegal transition not rejected: ${bad.status} ${JSON.stringify(badBody)}`);
+  }
+  console.log("PASS illegal transition → 400 with reason");
+  const audit = await fetch(`${BASE}/api/audit?limit=50`);
+  const auditBody = await audit.json();
+  const row = auditBody.entries.find((e) => e.action === "transition.sold" && e.entity_id === listedId);
+  if (!row || row.amount_cents !== 750) fail("audit trail missing the sale transition row");
+  console.log("PASS /api/audit → append-only trail records the mutation");
+
   const page = await fetch(`${BASE}/`);
   if (page.status !== 200) fail(`SPA returned ${page.status}`);
   const html = await page.text();
@@ -71,6 +109,7 @@ try {
   console.log("PASS SPA fallback route");
 
   child.kill("SIGTERM");
+  rmSync(tmp, { recursive: true, force: true });
   console.log("SMOKE OK");
   process.exit(0);
 } catch (err) {

@@ -30,6 +30,9 @@ function ensureMigrationsTable(db) {
 }
 
 // Apply all pending migrations (or up to `to`). Idempotent: re-running is a no-op.
+// Foreign keys are toggled OFF around each migration (outside the transaction,
+// where the pragma is a no-op) because table-rebuild migrations drop and
+// rename parent tables that child tables reference.
 export function migrateUp(db, to = Infinity) {
   ensureMigrationsTable(db);
   const applied = new Set(
@@ -39,11 +42,13 @@ export function migrateUp(db, to = Infinity) {
     .filter((m) => !applied.has(m.version) && m.version <= to)
     .sort((a, b) => a.version - b.version);
   for (const m of pending) {
+    db.pragma("foreign_keys = OFF");
     db.transaction(() => {
       db.exec(m.up);
       db.prepare("INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)")
         .run(m.version, m.name, new Date().toISOString());
     })();
+    db.pragma("foreign_keys = ON");
   }
   return pending.map((m) => m.version);
 }
@@ -57,10 +62,12 @@ export function migrateDown(db, to = 0) {
   for (const r of rows) {
     const m = migrations.find((x) => x.version === r.version);
     if (!m) throw new Error(`no migration registered for version ${r.version}`);
+    db.pragma("foreign_keys = OFF");
     db.transaction(() => {
       db.exec(m.down);
       db.prepare("DELETE FROM schema_migrations WHERE version = ?").run(r.version);
     })();
+    db.pragma("foreign_keys = ON");
   }
   return rows.map((r) => r.version);
 }

@@ -165,8 +165,12 @@ html, body {
   letter-spacing: 0.04em;
   white-space: nowrap;
 }
+/* Lifecycle badges: pre-listing stages share the shelf tone, outcomes get
+   their own ink — sold green, returned ledger-red, markdown accent. */
+.badge-received, .badge-graded, .badge-priced, .badge-listed {
+  color: var(--shelf); background: rgba(138, 109, 47, 0.12);
+}
 .badge-sold { color: var(--sold); background: rgba(62, 107, 79, 0.12); }
-.badge-on_shelf { color: var(--shelf); background: rgba(138, 109, 47, 0.12); }
 .badge-returned { color: var(--returned); background: rgba(143, 59, 33, 0.12); }
 .badge-markdown { color: var(--accent); background: var(--accent-wash); }
 

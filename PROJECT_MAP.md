@@ -20,6 +20,8 @@ server/db.js
 server/index.js
 server/intake-cli.js
 server/intake.js
+server/ledger.js
+server/lifecycle.js
 server/migrate.js
 server/migrations.js
 server/seed-cli.js
@@ -33,6 +35,8 @@ src/lib/money-core.js
 src/lib/money.js
 src/main.jsx
 src/styles.css
+test/intake.mjs
+test/ledger.mjs
 test/money.mjs
 test/schema.mjs
 test/smoke.mjs
