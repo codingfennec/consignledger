@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { fetchSummary } from "./api.js";
+import { fetchSummary, fetchConsignors, fetchItems } from "./api.js";
 import StatCards from "./components/StatCards.jsx";
 import LedgerTable from "./components/LedgerTable.jsx";
 import ConsignorRoster from "./components/ConsignorRoster.jsx";
@@ -33,14 +33,20 @@ function ErrorBanner({ message, onRetry }) {
 
 export default function App() {
   const [summary, setSummary] = useState(null);
+  const [items, setItems] = useState([]);
+  const [consignors, setConsignors] = useState([]);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
 
   const load = useCallback(() => {
     setLoading(true);
     setError(null);
-    fetchSummary()
-      .then((data) => setSummary(data))
+    Promise.all([fetchSummary(), fetchConsignors(), fetchItems()])
+      .then(([summaryData, consignorsData, itemsData]) => {
+        setSummary(summaryData);
+        setConsignors(consignorsData.consignors);
+        setItems(itemsData.items);
+      })
       .catch((err) => setError(err.message || "Network error"))
       .finally(() => setLoading(false));
   }, []);
@@ -63,10 +69,10 @@ export default function App() {
           <>
             <StatCards totals={summary.totals} />
             <div className="panel-grid">
-              <LedgerTable items={summary.recent} />
+              <LedgerTable items={items} />
               <ConsignorRoster rows={summary.byConsignor} />
             </div>
-            <StatementsPanel consignors={summary.byConsignor} />
+            <StatementsPanel consignors={consignors} />
           </>
         )}
       </main>

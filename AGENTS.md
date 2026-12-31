@@ -12,7 +12,9 @@ one port, integer-cents money everywhere.
 - **Frontend:** Vite 7 + React 19, fonts bundled via `@fontsource-variable/*`.
 - **Serving:** `npm start` builds the SPA (`vite build` → `dist/`) and Fastify
   serves `dist/` + `/api/*` on `0.0.0.0:$PORT` (default 3000). `allowedHosts: true`.
-- **Tests:** `npm test` runs `test/smoke.mjs` — pure node fetch, zero browser.
+- **Tests:** `npm test` runs schema/money/intake/ledger/split-rules/statements
+  + `test/contract.mjs` (curl-based REST contract tests against a live server)
+  + `test/smoke.mjs` — pure node, zero browser.
 
 ## Folder map
 
@@ -40,13 +42,17 @@ server/statements.js   period statement generator: reconcile ledger events +
                       rules into footed lines (sale/return/adjustment; markdown
                       + intake excluded); footing identities; CSV/JSON export;
                       idempotent persistence into statements/statement_lines
-server/index.js       Fastify: /api/health, /api/summary, POST
+server/index.js       Fastify: /api/health, /api/summary, GET+POST
+                      /api/consignors, GET+POST /api/items (idempotent intake:
+                      duplicate → 409, validation → 400), POST
                       /api/items/:id/transition, GET /api/audit, GET
                       /api/split/resolve, statement routes (preview/POST/list/
                       :id/:id.csv/:id.json), static SPA
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
-src/App.jsx           layout + loading/error/empty/data states
-src/api.js            fetch wrappers: /api/summary, statement preview/save/list
+src/App.jsx           layout + loading/error/empty/data states; loads
+                      /api/summary + /api/consignors + /api/items in parallel
+src/api.js            fetch wrappers: summary, consignors, items, statement
+                      preview/save/list
 src/lib/money.js      cents → display formatting (UI formats, data never floats)
 src/lib/money-core.js pure split math: pctOf/splitPayout/applyDeduction/
                       resolveRule/computeLine/sumLines — integer cents only,
@@ -63,6 +69,9 @@ test/split-rules.mjs  engine tests: override precedence, deductions by type,
 test/statements.mjs   golden-file tests (disputed-deduction, zero-sale,
                       mid-quarter-return) + footing + CSV/JSON agreement
 test/golden/          byte-stable golden JSON + CSV per case (fixed dates)
+test/contract.mjs     curl-based REST contract tests vs a live server: happy
+                      paths, validation errors (400), duplicates (409), and a
+                      full e2e flow (intake → lifecycle → footed statement)
 test/smoke.mjs        headless boot + endpoint assertions
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```

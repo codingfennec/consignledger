@@ -4,6 +4,18 @@ export async function fetchSummary(signal) {
   return res.json();
 }
 
+export async function fetchConsignors(signal) {
+  const res = await fetch("/api/consignors", { signal });
+  if (!res.ok) throw new Error(`Consignor list failed (${res.status})`);
+  return res.json();
+}
+
+export async function fetchItems(signal) {
+  const res = await fetch("/api/items?limit=12", { signal });
+  if (!res.ok) throw new Error(`Item list failed (${res.status})`);
+  return res.json();
+}
+
 export async function previewStatement({ consignorId, start, end }, signal) {
   const qs = new URLSearchParams({ consignor: consignorId, start, end });
   const res = await fetch(`/api/statements/preview?${qs}`, { signal });

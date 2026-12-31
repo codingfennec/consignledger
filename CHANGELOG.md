@@ -12,3 +12,5 @@
 - run #73: Ledger event engine — lifecycle transitions (received → graded → priced → listed → sold | returned | markdown) with illegal-transition validation; append-only audit_log (DB triggers); migration v5 rebuilds items with the lifecycle vocabulary; POST /api/items/:id/transition + GET /api/audit; test/ledger.mjs
 - run #74: Ledger event engine + append-only audit log
 - run #75: Split-rules engine
+- run #76: Statement generator + golden files
+- run #77: REST API + contract tests — GET/POST /api/consignors, GET/POST /api/items (idempotent intake: duplicate → 409, validation → 400); SPA loads summary + consignors + items in parallel; test/contract.mjs curl-based contract suite (happy paths, validation errors, full e2e: intake → lifecycle → footed statement)

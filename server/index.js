@@ -8,6 +8,8 @@ import { openDb } from "./db.js";
 import { pctOf } from "../src/lib/money-core.js";
 import { transitionItem, LedgerError, recentAudit } from "./ledger.js";
 import { resolveConsignorSplit } from "./split-rules.js";
+import { addConsignor, addIntakeItem, IntakeError, DuplicateIntakeError } from "./intake.js";
+import { LIFECYCLE } from "./lifecycle.js";
 import { buildStatement, assertFooted, persistStatement, statementToCSV, statementToJSON, StatementError } from "./statements.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -19,6 +21,29 @@ const app = Fastify({ logger: false });
 
 // Lifecycle statuses that count as available stock (on shelf, incl. markdowns).
 const ON_SHELF_STATUSES = new Set(["listed", "markdown"]);
+
+const daysSince = (d) => Math.max(0, Math.floor((Date.now() - new Date(d + "T00:00:00Z").getTime()) / 86400000));
+
+// Shared item JSON shape (camelCase, integer cents) for /api/summary + /api/items.
+const toItemJson = (it) => ({
+  id: it.id,
+  isbn: it.isbn,
+  title: it.title,
+  condition: it.condition,
+  status: it.status,
+  askingCents: it.asking_cents,
+  soldCents: it.sold_cents,
+  consignor: it.consignor,
+  daysOnShelf: daysSince(it.received_at),
+});
+
+// Intake errors map to contract codes: duplicates are 409 (no-op, nothing
+// credited), validation failures are 400 with a clear reason.
+function sendIntakeError(reply, err) {
+  if (err instanceof DuplicateIntakeError) return reply.code(409).send({ error: err.message });
+  if (err instanceof IntakeError) return reply.code(400).send({ error: err.message });
+  throw err;
+}
 
 app.register(fastStatic, {
   root: join(root, "dist"),
@@ -50,21 +75,7 @@ app.get("/api/summary", async () => {
     )
     .all();
 
-  const today = Date.now();
-  const daysSince = (d) => Math.max(0, Math.floor((today - new Date(d + "T00:00:00Z").getTime()) / 86400000));
-
-  const enriched = items.map((it) => ({
-    id: it.id,
-    isbn: it.isbn,
-    title: it.title,
-    condition: it.condition,
-    status: it.status,
-    askingCents: it.asking_cents,
-    soldCents: it.sold_cents,
-    consignor: it.consignor,
-    basePct: it.base_pct,
-    daysOnShelf: daysSince(it.received_at),
-  }));
+  const enriched = items.map((it) => ({ ...toItemJson(it), basePct: it.base_pct }));
 
   const sold = enriched.filter((it) => it.status === "sold");
   const onShelf = enriched.filter((it) => ON_SHELF_STATUSES.has(it.status));
@@ -99,6 +110,79 @@ app.get("/api/summary", async () => {
     byConsignor,
     recent: enriched.slice(0, 8),
   };
+});
+
+// --- Consignors & items: catalog reads + idempotent intake ---
+
+// Consignor roster with item counts (money stays integer percent + cents).
+app.get("/api/consignors", async () => {
+  const rows = db
+    .prepare(
+      `SELECT c.id, c.name, c.base_pct, COUNT(i.id) AS item_count
+         FROM consignors c LEFT JOIN items i ON i.consignor_id = c.id
+        GROUP BY c.id ORDER BY c.name`
+    )
+    .all();
+  return {
+    consignors: rows.map((r) => ({ id: r.id, name: r.name, basePct: r.base_pct, items: r.item_count })),
+  };
+});
+
+// Intake a consignor (idempotent key: name, case-insensitive). Duplicate → 409.
+app.post("/api/consignors", async (req, reply) => {
+  const body = req.body ?? {};
+  try {
+    const result = addConsignor(db, {
+      name: body.name,
+      contact: body.contact ?? null,
+      basePct: body.basePct,
+      actor: "api",
+    });
+    return reply.code(201).send(result);
+  } catch (err) {
+    return sendIntakeError(reply, err);
+  }
+});
+
+// Item catalog (newest intake first). Optional ?status= lifecycle filter.
+app.get("/api/items", async (req, reply) => {
+  const status = typeof req.query.status === "string" && req.query.status ? req.query.status : null;
+  if (status && !LIFECYCLE.includes(status)) {
+    return reply.code(400).send({ error: `status must be one of ${LIFECYCLE.join("/")} (got "${status}")` });
+  }
+  const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 200);
+  const rows = db
+    .prepare(
+      `SELECT i.id, i.isbn, i.title, i.condition, i.status, i.asking_cents, i.sold_cents,
+              i.received_at, c.name AS consignor
+         FROM items i JOIN consignors c ON c.id = i.consignor_id
+        ${status ? "WHERE i.status = ?" : ""}
+        ORDER BY i.received_at DESC, i.id DESC
+        LIMIT ?`
+    )
+    .all(...(status ? [status, limit] : [limit]));
+  return { items: rows.map(toItemJson) };
+});
+
+// Intake one item (idempotent key: consignor + ISBN + condition + accession).
+// Duplicate → 409, validation failure → 400; intake ledger event is zero-cent.
+app.post("/api/items", async (req, reply) => {
+  const body = req.body ?? {};
+  try {
+    const result = addIntakeItem(db, {
+      consignor: body.consignor,
+      isbn: body.isbn,
+      title: body.title,
+      category: body.category,
+      condition: body.condition,
+      askingCents: body.askingCents,
+      accession: body.accession ?? "",
+      actor: "api",
+    });
+    return reply.code(201).send(result);
+  } catch (err) {
+    return sendIntakeError(reply, err);
+  }
 });
 
 // Lifecycle transition: validate + mutate item, append ledger event and
