@@ -108,6 +108,10 @@ test/contract.mjs     curl-based REST contract tests vs a live server: happy
                       paths, validation errors (400), duplicates (409), and a
                       full e2e flow (intake → lifecycle → footed statement)
 test/smoke.mjs        headless boot + endpoint assertions
+scripts/demo.mjs      end-to-end demo recorder (Playwright recordVideo →
+                      docs/demo.webm); boots the server on DEMO_PORT with a
+                      fresh throwaway LEDGER_DB; verifies the CSV export
+docs/demo.webm        recorded ~8s demo asset (intake → statement → export)
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
 

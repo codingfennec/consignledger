@@ -125,9 +125,29 @@ All three are owner-gated (staff → 403). `test/aging.mjs` tests bucket
 boundaries (29/30, 59/60, 89/90, 119/120), the decay curve, reason codes,
 scan idempotency, and the accept→ledger-event flow.
 
-## Next milestones
+## Demo
 
-A recorded demo remains. Split-rules, idempotent intake, the append-only
-audit log, CSV/JSON statement exports with golden-file tests, auth with
-hashed passwords + env session secrets + owner-vs-staff gating, and the
-aging/markdown scheduler are in place.
+Recorded end-to-end walkthrough (~8s): intake a consignor and an item
+through the UI forms → lifecycle transitions to sold → generate and save a
+footed period statement → export CSV (download verified).
+
+- Video: [`docs/demo.webm`](docs/demo.webm) (1280×720, recorded headlessly)
+- Script: `scripts/demo.mjs` — Playwright `recordVideo` against a fresh
+  throwaway DB (`LEDGER_DB`), self-contained: it builds nothing, boots the
+  server on `DEMO_PORT` (default 3419), records, and verifies the CSV export.
+  Run from a checkout with Playwright available (e.g. `/home/anas` or
+  `NODE_PATH=/home/anas/node_modules node scripts/demo.mjs`).
+
+Note: the shared CDP endpoint `:9222` was refusing connections during this
+milestone, so the demo uses Playwright's **self-launched headless Chromium**
+instead of attaching to a pre-existing browser — the documented fallback, and
+no infra dependency for re-recording.
+
+## Status
+
+All milestone quality criteria are in place and covered by the test suite:
+integer-cents money with a footing property test, deterministic split rules,
+idempotent intake, append-only audit log, reproducible footed statements with
+CSV/JSON golden-file exports, the aging/markdown scheduler, hashed-password
+auth with owner/staff gating, reversible migrations, the responsive DESIGN.md
+UI, and this recorded demo. `npm test` runs all eleven suites headlessly.
