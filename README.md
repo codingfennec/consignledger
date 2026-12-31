@@ -23,6 +23,21 @@ npm test         # headless smoke test, exits 0
 
 Seed data (consignors, books, sales) is created on first boot under `data/`.
 
+## Intake CLI (idempotent)
+
+```bash
+node server/intake-cli.js consignor --name "Wren & Alder Books" --base-pct 47 [--contact EMAIL]
+node server/intake-cli.js item --consignor "Wren & Alder Books" --isbn 9780441013593 \
+     --title "Dune" --category sci-fi --condition Fine --cents 1250 [--accession ACC-0012]
+```
+
+Idempotency keys: consignor = name (case-insensitive); item = consignor +
+ISBN + condition + accession (unique indexes enforce both). Re-submitting the
+same intake is rejected with a clear error (exit 1) and changes nothing —
+intake never double-credits. Prices are integer cents only (`--cents`); float
+prices are rejected. Intake writes a zero-cent `intake` ledger event plus an
+audit-log row per new item.
+
 ## Next milestones
 
 Split-rules engine with category overrides and typed deductions, idempotent

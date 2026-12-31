@@ -22,6 +22,8 @@ server/db.js          openDb + idempotent migrateUp/migrateDown runner
 server/seed.js        idempotent seed: 8 consignors, ~200 items, edge cases
 server/migrate.js     CLI: migrate up|down|status
 server/seed-cli.js    CLI: seed + report counts
+server/intake.js      idempotent intake core: consignor + item keys, duplicate errors
+server/intake-cli.js  CLI: consignor/item intake (--cents integer), duplicate → exit 1
 server/index.js       Fastify: /api/health, /api/summary, static SPA + fallback
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states
@@ -34,6 +36,7 @@ src/components/       StatCards, LedgerTable, ConsignorRoster
 src/styles.css        design system tokens per DESIGN.md
 test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
 test/money.mjs        money-core unit tests + property test (sum(lines)==total)
+test/intake.mjs       intake idempotency: duplicate rejection, no double-credit, CLI e2e
 test/smoke.mjs        headless boot + endpoint assertions
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
@@ -42,6 +45,10 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 
 - **Money:** INTEGER cents in DB and API (`*Cents` fields). UI formats to
   `$12.50`. Never floats. Payout policy: per line, round half up.
+- **Intake:** idempotency keys enforced by unique indexes (migration v4):
+  consignor name (case-insensitive) and consignor + ISBN + condition +
+  accession. Duplicates are rejected with a clear error (CLI exit 1) and never
+  double-credit; intake ledger events are zero-cent.
 - **Design:** follow `DESIGN.md` — warm paper/ink neutrals, single ledger-red
   accent (`#9a3c22`), Fraunces display + Inter text, ruled ledger tables with
   tabular numerals. No raw browser defaults on any control.

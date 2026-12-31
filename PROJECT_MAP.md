@@ -18,6 +18,8 @@ package-lock.json
 package.json
 server/db.js
 server/index.js
+server/intake-cli.js
+server/intake.js
 server/migrate.js
 server/migrations.js
 server/seed-cli.js
