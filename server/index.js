@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { openDb } from "./db.js";
 import { pctOf } from "../src/lib/money-core.js";
 import { transitionItem, LedgerError, recentAudit } from "./ledger.js";
+import { resolveConsignorSplit } from "./split-rules.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 3000;
@@ -118,6 +119,26 @@ app.post("/api/items/:id/transition", async (req, reply) => {
     if (err instanceof LedgerError) return reply.code(400).send({ error: err.message });
     throw err;
   }
+});
+
+// Split-rules engine: effective split for a consignor + category (preview).
+// Precedence is documented in server/split-rules.js; resolution is pure.
+app.get("/api/split/resolve", async (req, reply) => {
+  const consignorId = Number(req.query.consignor);
+  const amountCents = Number(req.query.cents);
+  if (!Number.isInteger(consignorId) || !Number.isInteger(amountCents) || amountCents < 0) {
+    return reply.code(400).send({ error: "consignor must be an integer id and cents an integer >= 0" });
+  }
+  const consignor = db.prepare("SELECT id, base_pct FROM consignors WHERE id = ?").get(consignorId);
+  if (!consignor) return reply.code(404).send({ error: `no consignor with id ${consignorId}` });
+  const category = typeof req.query.category === "string" && req.query.category ? req.query.category : null;
+  const resolution = resolveConsignorSplit(db, {
+    consignorId,
+    basePct: consignor.base_pct,
+    category,
+    amountCents,
+  });
+  return { consignor: { id: consignor.id, basePct: consignor.base_pct }, ...resolution };
 });
 
 // Recent audit trail (append-only log, newest first).

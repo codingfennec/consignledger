@@ -26,6 +26,7 @@ server/migrate.js
 server/migrations.js
 server/seed-cli.js
 server/seed.js
+server/split-rules.js
 src/App.jsx
 src/api.js
 src/components/ConsignorRoster.jsx
@@ -40,5 +41,6 @@ test/ledger.mjs
 test/money.mjs
 test/schema.mjs
 test/smoke.mjs
+test/split-rules.mjs
 vite.config.js
 ```

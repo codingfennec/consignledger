@@ -32,8 +32,13 @@ server/lifecycle.js   pure state machine: received→graded→priced→listed→
                       returned terminal); ALLOWED map + canTransition
 server/ledger.js      transition engine: validates transitions, atomic status
                       update + ledger event + audit row; IllegalTransitionError
+server/split-rules.js split-rules engine: effectiveSplit (pure) resolves base %
+                      → category override → priority desc → id asc; typed
+                      deductions (damage/handling/returns) capped at share;
+                      rulesForConsignor + resolveConsignorSplit read the DB
 server/index.js       Fastify: /api/health, /api/summary, POST
-                      /api/items/:id/transition, GET /api/audit, static SPA
+                      /api/items/:id/transition, GET /api/audit, GET
+                      /api/split/resolve (preview), static SPA
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states
 src/api.js            fetch wrapper for /api/summary
@@ -48,6 +53,8 @@ test/money.mjs        money-core unit tests + property test (sum(lines)==total)
 test/intake.mjs       intake idempotency: duplicate rejection, no double-credit, CLI e2e
 test/ledger.mjs       lifecycle matrix, illegal-transition rejection (atomic
                       no-op), audit rows per mutation, append-only triggers
+test/split-rules.mjs  engine tests: override precedence, deductions by type,
+                      determinism, purity, DB-backed resolution vs seed
 test/smoke.mjs        headless boot + endpoint assertions
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
@@ -66,6 +73,7 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   is a refund, returned is terminal. `transitionItem` is atomic: status +
   ledger event (sale +cents / return −cents / markdown price cut) + one
   audit_log row. audit_log is append-only — DB triggers abort UPDATE/DELETE.
+- **Split rules:** precedence is category override > consignor-base rule > base pct; then priority desc, then id asc. Typed deductions (damage/handling/returns) apply to the consignor share, capped at it, net clamped to 0. `server/split-rules.js` documents the order; resolution is pure.
 - **Design:** follow `DESIGN.md` — warm paper/ink neutrals, single ledger-red
   accent (`#9a3c22`), Fraunces display + Inter text, ruled ledger tables with
   tabular numerals. No raw browser defaults on any control.
