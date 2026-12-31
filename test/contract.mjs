@@ -17,7 +17,17 @@ const DB_PATH = join(tmp, "contract.db");
 
 const child = spawn(process.execPath, [join(root, "server", "index.js")], {
   cwd: root,
-  env: { ...process.env, PORT: String(PORT), LEDGER_DB: DB_PATH },
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    LEDGER_DB: DB_PATH,
+    // Auth is env-driven; tests supply their own secrets (never from the repo).
+    SESSION_SECRET: "contract-test-secret",
+    AUTH_OWNER_USERNAME: "owner",
+    AUTH_OWNER_PASSWORD: "owner-pw",
+    AUTH_STAFF_USERNAME: "staff",
+    AUTH_STAFF_PASSWORD: "staff-pw",
+  },
   stdio: ["ignore", "pipe", "pipe"],
 });
 let stderr = "";
@@ -31,18 +41,23 @@ function fail(msg) {
   process.exit(1);
 }
 
-// curl one request → { status, json, text }
-async function req(method, path, body) {
-  const args = ["-s", "-w", "\n%{http_code}", "-X", method];
+// curl one request → { status, json, text, setCookie }
+async function req(method, path, body, cookie) {
+  const args = ["-s", "-D", "-", "-w", "\n%{http_code}", "-X", method];
   if (body !== undefined) args.push("-H", "content-type: application/json", "--data", JSON.stringify(body));
+  if (cookie) args.push("-H", `cookie: ${cookie}`);
   args.push(`${BASE}${path}`);
   const { stdout } = await run("curl", args);
+  // Response = headers + blank line + body + status line; keep body for parsing.
+  const bodyStart = stdout.indexOf("\r\n\r\n") + 4;
   const idx = stdout.lastIndexOf("\n");
   const status = Number(stdout.slice(idx + 1));
-  const text = stdout.slice(0, idx);
+  const text = stdout.slice(bodyStart, idx).trim();
+  const headers = stdout.slice(0, stdout.indexOf("\r\n\r\n"));
+  const setCookie = (headers.match(/^set-cookie:\s*([^;]+);/im) ?? [])[1] ?? null;
   let json = null;
   try { json = JSON.parse(text); } catch { /* non-JSON body (e.g. CSV) */ }
-  return { status, json, text };
+  return { status, json, text, setCookie };
 }
 
 function expect(res, status, label) {
@@ -59,6 +74,14 @@ try {
     await new Promise((r) => setTimeout(r, 150));
   }
   if (!up) fail("server never became healthy");
+
+  // Mutations are owner-gated: sign in first and carry the session cookie.
+  const login = await req("POST", "/api/auth/login", { username: "owner", password: "owner-pw" });
+  expect(login, 200, "POST /api/auth/login owner → 200");
+  if (login.json?.user?.role !== "owner" || !login.setCookie) fail("login did not return owner session");
+  const owner = login.setCookie;
+  expect(await req("GET", "/api/auth/me", undefined, owner), 200, "GET /api/auth/me owner → 200");
+  expect(await req("POST", "/api/statements", { consignorId: 1 }, undefined), 401, "POST /api/statements anonymous → 401");
 
   // --- Happy paths -------------------------------------------------------
   const roster = await req("GET", "/api/consignors");
@@ -91,16 +114,16 @@ try {
 
   // --- Validation errors -------------------------------------------------
   expect(await req("GET", "/api/items?status=bogus"), 400, "GET /api/items?status=bogus → 400");
-  expect(await req("POST", "/api/consignors", {}), 400, "POST /api/consignors missing name → 400");
-  expect(await req("POST", "/api/consignors", { name: "Bad Pct", basePct: 150 }), 400, "POST /api/consignors basePct=150 → 400");
+  expect(await req("POST", "/api/consignors", {}, owner), 400, "POST /api/consignors missing name → 400");
+  expect(await req("POST", "/api/consignors", { name: "Bad Pct", basePct: 150 }, owner), 400, "POST /api/consignors basePct=150 → 400");
   expect(await req("GET", "/api/nope"), 404, "GET /api/nope → 404 JSON");
 
   // Duplicate consignor → 409 (idempotent no-op, nothing credited).
   const existing = roster.json.consignors[0].name;
-  expect(await req("POST", "/api/consignors", { name: existing, basePct: 50 }), 409, `POST duplicate consignor "${existing}" → 409`);
+  expect(await req("POST", "/api/consignors", { name: existing, basePct: 50 }, owner), 409, `POST duplicate consignor "${existing}" → 409`);
 
   // --- End-to-end flow: intake → lifecycle → footed statement ------------
-  const consignor = await req("POST", "/api/consignors", { name: "Fern & Fold Books", basePct: 50 });
+  const consignor = await req("POST", "/api/consignors", { name: "Fern & Fold Books", basePct: 50 }, owner);
   expect(consignor, 201, "POST /api/consignors happy path → 201");
   const cid = consignor.json?.consignorId;
   if (!Number.isInteger(cid)) fail("consignorId missing");
@@ -114,31 +137,31 @@ try {
     askingCents: 2500,
     accession: "FF-001",
   };
-  const intake = await req("POST", "/api/items", intakeBody);
+  const intake = await req("POST", "/api/items", intakeBody, owner);
   expect(intake, 201, "POST /api/items happy path → 201");
   const itemId = intake.json?.itemId;
   if (!Number.isInteger(itemId)) fail("itemId missing");
 
   // Idempotency: re-submitting the same key → 409, never double-credits.
-  expect(await req("POST", "/api/items", intakeBody), 409, "POST duplicate item key → 409");
+  expect(await req("POST", "/api/items", intakeBody, owner), 409, "POST duplicate item key → 409");
   const recount = await req("GET", "/api/items?limit=200");
   const dupes = recount.json.items.filter((it) => it.isbn === "9781234567012").length;
   if (dupes !== 1) fail(`duplicate intake credited ${dupes} items, want 1`);
 
   // Item validation errors.
-  expect(await req("POST", "/api/items", { ...intakeBody, accession: "FF-002", isbn: "123" }), 400, "POST item bad isbn → 400");
-  expect(await req("POST", "/api/items", { ...intakeBody, accession: "FF-003", consignor: "Nobody" }), 400, "POST item unknown consignor → 400");
+  expect(await req("POST", "/api/items", { ...intakeBody, accession: "FF-002", isbn: "123" }, owner), 400, "POST item bad isbn → 400");
+  expect(await req("POST", "/api/items", { ...intakeBody, accession: "FF-003", consignor: "Nobody" }, owner), 400, "POST item unknown consignor → 400");
 
   // Lifecycle: received → graded → priced → listed → sold (2000c).
   for (const [to, extra] of [["graded", {}], ["priced", {}], ["listed", {}], ["sold", { amountCents: 2000 }]]) {
-    const r = await req("POST", `/api/items/${itemId}/transition`, { to, ...extra });
+    const r = await req("POST", `/api/items/${itemId}/transition`, { to, ...extra }, owner);
     expect(r, 200, `transition → ${to}`);
   }
-  expect(await req("POST", `/api/items/${itemId}/transition`, { to: "graded" }), 400, "illegal transition sold → graded → 400");
+  expect(await req("POST", `/api/items/${itemId}/transition`, { to: "graded" }, owner), 400, "illegal transition sold → graded → 400");
 
   // Generate a period statement for today; it must foot exactly.
   const today = new Date().toISOString().slice(0, 10);
-  const generated = await req("POST", "/api/statements", { consignorId: cid, periodStart: today, periodEnd: today });
+  const generated = await req("POST", "/api/statements", { consignorId: cid, periodStart: today, periodEnd: today }, owner);
   expect(generated, 200, "POST /api/statements generate → 200");
   const st = generated.json?.statement;
   if (!st) fail("generated statement missing");
@@ -162,7 +185,7 @@ try {
 
   // Statement validation errors.
   expect(await req("GET", "/api/statements/preview"), 400, "GET statements/preview without consignor → 400");
-  expect(await req("POST", "/api/statements", { consignorId: "abc" }), 400, "POST statements bad consignorId → 400");
+  expect(await req("POST", "/api/statements", { consignorId: "abc" }, owner), 400, "POST statements bad consignorId → 400");
   expect(await req("GET", "/api/statements/999999"), 404, "GET missing statement → 404");
 
   child.kill("SIGTERM");

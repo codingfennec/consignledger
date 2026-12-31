@@ -15,7 +15,14 @@ const DB_PATH = join(tmp, "smoke.db");
 
 const child = spawn(process.execPath, [join(root, "server", "index.js")], {
   cwd: root,
-  env: { ...process.env, PORT: String(PORT), LEDGER_DB: DB_PATH },
+  env: {
+    ...process.env,
+    PORT: String(PORT),
+    LEDGER_DB: DB_PATH,
+    SESSION_SECRET: "smoke-test-secret",
+    AUTH_OWNER_USERNAME: "owner",
+    AUTH_OWNER_PASSWORD: "owner-pw",
+  },
   stdio: ["ignore", "pipe", "pipe"],
 });
 
@@ -62,6 +69,17 @@ try {
   if (!Array.isArray(data.recent) || data.recent.length === 0) fail("summary.recent is empty");
   console.log(`PASS /api/summary → integers, ${data.recent.length} ledger rows`);
 
+  // Mutations are owner-gated: sign in and carry the session cookie.
+  const login = await fetch(`${BASE}/api/auth/login`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ username: "owner", password: "owner-pw" }),
+  });
+  if (login.status !== 200) fail(`login returned ${login.status}`);
+  const cookie = (login.headers.getSetCookie?.() ?? []).map((c) => c.split(";")[0]).join("; ");
+  if (!cookie) fail("login did not set a session cookie");
+  console.log("PASS POST /api/auth/login → session cookie");
+
   // Lifecycle transition API: a listed item sells (201-free 200 JSON), an
   // illegal transition is rejected with 400, and the audit trail records both.
   const reader = new Database(DB_PATH, { readonly: true });
@@ -69,7 +87,7 @@ try {
   reader.close();
   const sold = await fetch(`${BASE}/api/items/${listedId}/transition`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", cookie },
     body: JSON.stringify({ to: "sold", amountCents: 750, note: "smoke sale" }),
   });
   if (sold.status !== 200) fail(`transition sold returned ${sold.status}`);
@@ -80,7 +98,7 @@ try {
   console.log("PASS POST /api/items/:id/transition listed → sold");
   const bad = await fetch(`${BASE}/api/items/${listedId}/transition`, {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", cookie },
     body: JSON.stringify({ to: "graded" }),
   });
   const badBody = await bad.json();

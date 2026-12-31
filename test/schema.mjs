@@ -21,13 +21,13 @@ const db = openDb(dbPath); // migrate + seed
 const second = migrateUp(db);
 check(second.length === 0, "migrateUp is idempotent (second run applies nothing)");
 const versions = appliedMigrations(db).map((m) => m.version);
-check(versions.join(",") === "1,2,3,4,5", `all migrations applied: [${versions.join(",")}]`);
+check(versions.join(",") === "1,2,3,4,5,6", `all migrations applied: [${versions.join(",")}]`);
 
 // --- 2. schema shape: every required table exists ---
 const tables = db
   .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")
   .all().map((r) => r.name);
-for (const t of ["consignors", "items", "ledger_events", "split_rules", "statements", "statement_lines", "audit_log", "schema_migrations"]) {
+for (const t of ["consignors", "items", "ledger_events", "split_rules", "statements", "statement_lines", "audit_log", "users", "schema_migrations"]) {
   check(tables.includes(t), `table ${t} exists`);
 }
 
@@ -67,6 +67,12 @@ check(itemsSql.includes("'received','graded','priced','listed','sold','returned'
 const triggers = db.prepare("SELECT name FROM sqlite_master WHERE type='trigger'").all().map((r) => r.name);
 check(triggers.includes("audit_log_no_update") && triggers.includes("audit_log_no_delete"),
   "audit_log has append-only UPDATE/DELETE triggers");
+
+// --- 4c. auth users table (v6): role vocabulary, unique username ----------
+const usersSql = db.prepare("SELECT sql FROM sqlite_master WHERE type='table' AND name='users'").get().sql;
+check(usersSql.includes("'owner','staff'"), "users.role enforces the owner/staff vocabulary");
+const userIdx = db.prepare("SELECT name FROM sqlite_master WHERE type='index' AND name='uq_users_username'").get();
+check(!!userIdx, "unique username index uq_users_username exists");
 
 // --- 5. seed populated: counts + edge cases ---
 const nConsignors = db.prepare("SELECT COUNT(*) n FROM consignors").get().n;
@@ -119,7 +125,7 @@ const before = {
 };
 migrateDown(db, 0);
 check(appliedMigrations(db).length === 0, "migrateDown reverts everything");
-const leftover = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('consignors','items','ledger_events','split_rules','statements','statement_lines','audit_log')").all();
+const leftover = db.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('consignors','items','ledger_events','split_rules','statements','statement_lines','audit_log','users')").all();
 check(leftover.length === 0, "all app tables dropped by migrateDown");
 migrateUp(db);
 seed(db);

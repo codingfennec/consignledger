@@ -212,4 +212,25 @@ export const migrations = [
       CREATE UNIQUE INDEX IF NOT EXISTS uq_items_intake ON items(consignor_id, isbn, condition, accession);
     `,
   },
+  {
+    version: 6,
+    name: "auth-users",
+    // Auth accounts: bcrypt password hashes only (never plaintext), role-gated
+    // statement generation. Seeded at startup from env vars (AUTH_OWNER_PASSWORD
+    // / AUTH_STAFF_PASSWORD); usernames are case-insensitively unique.
+    up: `
+      CREATE TABLE IF NOT EXISTS users (
+        id INTEGER PRIMARY KEY,
+        username TEXT NOT NULL,
+        password_hash TEXT NOT NULL,
+        role TEXT NOT NULL CHECK (role IN ('owner','staff')),
+        created_at TEXT NOT NULL
+      );
+      CREATE UNIQUE INDEX IF NOT EXISTS uq_users_username ON users(username COLLATE NOCASE);
+    `,
+    down: `
+      DROP INDEX IF EXISTS uq_users_username;
+      DROP TABLE IF EXISTS users;
+    `,
+  },
 ];

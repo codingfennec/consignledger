@@ -11,6 +11,7 @@ import { resolveConsignorSplit } from "./split-rules.js";
 import { addConsignor, addIntakeItem, IntakeError, DuplicateIntakeError } from "./intake.js";
 import { LIFECYCLE } from "./lifecycle.js";
 import { buildStatement, assertFooted, persistStatement, statementToCSV, statementToJSON, StatementError } from "./statements.js";
+import { loadAuthConfig, ensureAuthUsers, issueSessionCookie, clearSessionCookie, readSessionUser, revokeSessionCookie, makeRequireOwner, verifyPassword, actorOf } from "./auth.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 3000;
@@ -18,6 +19,12 @@ const PORT = Number(process.env.PORT) || 3000;
 const DB_PATH = process.env.LEDGER_DB ?? join(root, "data", "ledger.db");
 const db = openDb(DB_PATH);
 const app = Fastify({ logger: false });
+
+// Auth: bcrypt hashes + env-only session secrets (see server/auth.js). With
+// AUTH_OWNER_PASSWORD unset the app runs in open dev mode (acts as owner).
+const auth = loadAuthConfig();
+ensureAuthUsers(db, auth);
+const requireOwner = makeRequireOwner(auth);
 
 // Lifecycle statuses that count as available stock (on shelf, incl. markdowns).
 const ON_SHELF_STATUSES = new Set(["listed", "markdown"]);
@@ -55,8 +62,39 @@ app.get("/api/health", async () => ({
   ok: true,
   service: "consignment-ledger",
   version: "0.1.0",
+  authEnabled: auth.enabled,
   time: new Date().toISOString(),
 }));
+
+// --- Auth: session login, hashed passwords, role gate ----------------------
+
+// Login: bcrypt compare against the users table; success sets a signed,
+// HttpOnly session cookie. Failure is a uniform 401 (no user enumeration).
+app.post("/api/auth/login", async (req, reply) => {
+  if (!auth.enabled) return reply.code(400).send({ error: "auth is disabled in open dev mode" });
+  const body = req.body ?? {};
+  const username = typeof body.username === "string" ? body.username.trim() : "";
+  const password = typeof body.password === "string" ? body.password : "";
+  const row = username ? db.prepare("SELECT username, password_hash, role FROM users WHERE username = ?").get(username) : null;
+  if (!row || !verifyPassword(password, row.password_hash)) {
+    return reply.code(401).send({ error: "invalid username or password" });
+  }
+  const user = { username: row.username, role: row.role };
+  return reply.header("set-cookie", issueSessionCookie(user, auth)).send({ user });
+});
+
+// Logout: revoke the session cookie (server-side) and expire it client-side.
+app.post("/api/auth/logout", (req, reply) => {
+  revokeSessionCookie(req, auth);
+  return reply.header("set-cookie", clearSessionCookie).send({ ok: true });
+});
+
+// Current session identity (null in open dev mode means "dev" owner).
+app.get("/api/auth/me", async (req, reply) => {
+  const user = readSessionUser(req, auth);
+  if (!user) return reply.code(401).send({ error: "not signed in" });
+  return { user };
+});
 
 // Payout policy lives in src/lib/money-core.js: per line, round half up.
 const payoutCents = (gross, pct) => pctOf(gross, pct);
@@ -97,6 +135,7 @@ app.get("/api/summary", async () => {
 
   return {
     generatedAt: new Date().toISOString(),
+    authEnabled: auth.enabled,
     totals: {
       consignors: consignors.length,
       itemsOnShelf: onShelf.length,
@@ -129,14 +168,15 @@ app.get("/api/consignors", async () => {
 });
 
 // Intake a consignor (idempotent key: name, case-insensitive). Duplicate → 409.
-app.post("/api/consignors", async (req, reply) => {
+// Owner-only mutation (staff is read-mostly).
+app.post("/api/consignors", { preHandler: requireOwner }, async (req, reply) => {
   const body = req.body ?? {};
   try {
     const result = addConsignor(db, {
       name: body.name,
       contact: body.contact ?? null,
       basePct: body.basePct,
-      actor: "api",
+      actor: actorOf(req, auth),
     });
     return reply.code(201).send(result);
   } catch (err) {
@@ -164,9 +204,10 @@ app.get("/api/items", async (req, reply) => {
   return { items: rows.map(toItemJson) };
 });
 
-// Intake one item (idempotent key: consignor + ISBN + condition + accession).
+// Item intake (idempotent key: consignor + ISBN + condition + accession).
 // Duplicate → 409, validation failure → 400; intake ledger event is zero-cent.
-app.post("/api/items", async (req, reply) => {
+// Owner-only mutation.
+app.post("/api/items", { preHandler: requireOwner }, async (req, reply) => {
   const body = req.body ?? {};
   try {
     const result = addIntakeItem(db, {
@@ -177,7 +218,7 @@ app.post("/api/items", async (req, reply) => {
       condition: body.condition,
       askingCents: body.askingCents,
       accession: body.accession ?? "",
-      actor: "api",
+      actor: actorOf(req, auth),
     });
     return reply.code(201).send(result);
   } catch (err) {
@@ -187,7 +228,8 @@ app.post("/api/items", async (req, reply) => {
 
 // Lifecycle transition: validate + mutate item, append ledger event and
 // audit row atomically. Illegal transitions → 400 with a clear reason.
-app.post("/api/items/:id/transition", async (req, reply) => {
+// Owner-only mutation.
+app.post("/api/items/:id/transition", { preHandler: requireOwner }, async (req, reply) => {
   const body = req.body ?? {};
   const id = Number(req.params.id);
   if (!Number.isInteger(id)) return reply.code(400).send({ error: "item id must be an integer" });
@@ -198,7 +240,7 @@ app.post("/api/items/:id/transition", async (req, reply) => {
       amountCents: body.amountCents ?? null,
       askingCents: body.askingCents ?? null,
       note: body.note ?? null,
-      actor: "api",
+      actor: actorOf(req, auth),
     });
     return { ok: true, ...result };
   } catch (err) {
@@ -257,7 +299,8 @@ app.get("/api/statements/preview", async (req, reply) => {
 });
 
 // Persist a statement for a period (idempotent: re-generating replaces it).
-app.post("/api/statements", async (req, reply) => {
+// Owner-only: statement generation is the owner's job; staff is read-mostly.
+app.post("/api/statements", { preHandler: requireOwner }, async (req, reply) => {
   const body = req.body ?? {};
   const consignorId = Number(body.consignorId);
   if (!Number.isInteger(consignorId)) return reply.code(400).send({ error: "consignorId must be an integer" });
