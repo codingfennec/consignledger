@@ -36,17 +36,22 @@ server/split-rules.js split-rules engine: effectiveSplit (pure) resolves base %
                       → category override → priority desc → id asc; typed
                       deductions (damage/handling/returns) capped at share;
                       rulesForConsignor + resolveConsignorSplit read the DB
+server/statements.js   period statement generator: reconcile ledger events +
+                      rules into footed lines (sale/return/adjustment; markdown
+                      + intake excluded); footing identities; CSV/JSON export;
+                      idempotent persistence into statements/statement_lines
 server/index.js       Fastify: /api/health, /api/summary, POST
                       /api/items/:id/transition, GET /api/audit, GET
-                      /api/split/resolve (preview), static SPA
+                      /api/split/resolve, statement routes (preview/POST/list/
+                      :id/:id.csv/:id.json), static SPA
 src/main.jsx          entry; imports Fraunces/Inter variable fonts
 src/App.jsx           layout + loading/error/empty/data states
-src/api.js            fetch wrapper for /api/summary
+src/api.js            fetch wrappers: /api/summary, statement preview/save/list
 src/lib/money.js      cents → display formatting (UI formats, data never floats)
 src/lib/money-core.js pure split math: pctOf/splitPayout/applyDeduction/
                       resolveRule/computeLine/sumLines — integer cents only,
                       half-up rounding policy documented in the module header
-src/components/       StatCards, LedgerTable, ConsignorRoster
+src/components/       StatCards, LedgerTable, ConsignorRoster, StatementsPanel
 src/styles.css        design system tokens per DESIGN.md
 test/schema.mjs       migration idempotency, schema shape, cent types, seed edges
 test/money.mjs        money-core unit tests + property test (sum(lines)==total)
@@ -55,6 +60,9 @@ test/ledger.mjs       lifecycle matrix, illegal-transition rejection (atomic
                       no-op), audit rows per mutation, append-only triggers
 test/split-rules.mjs  engine tests: override precedence, deductions by type,
                       determinism, purity, DB-backed resolution vs seed
+test/statements.mjs   golden-file tests (disputed-deduction, zero-sale,
+                      mid-quarter-return) + footing + CSV/JSON agreement
+test/golden/          byte-stable golden JSON + CSV per case (fixed dates)
 test/smoke.mjs        headless boot + endpoint assertions
 DESIGN.md             art direction: palette, type, ledger-table archetype, tone
 ```
@@ -74,6 +82,7 @@ DESIGN.md             art direction: palette, type, ledger-table archetype, tone
   ledger event (sale +cents / return −cents / markdown price cut) + one
   audit_log row. audit_log is append-only — DB triggers abort UPDATE/DELETE.
 - **Split rules:** precedence is category override > consignor-base rule > base pct; then priority desc, then id asc. Typed deductions (damage/handling/returns) apply to the consignor share, capped at it, net clamped to 0. `server/split-rules.js` documents the order; resolution is pure.
+- **Statements:** a period statement is derived from the ledger + rule set and must foot exactly — per line `net === share − deduction`, and `payout === Σ net === share − deductions` (integer cents). Sales credit the effective split; returns reverse the line to zero; disputed adjustments reduce payout and mark the statement `disputed`; markdown/intake carry no payout. `assertFooted` guards every export/persist. CSV and JSON exports agree on amounts; golden files in `test/golden/` lock the shape (fixed dates → byte-stable).
 - **Design:** follow `DESIGN.md` — warm paper/ink neutrals, single ledger-red
   accent (`#9a3c22`), Fraunces display + Inter text, ruled ledger tables with
   tabular numerals. No raw browser defaults on any control.

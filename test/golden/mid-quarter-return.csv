@@ -1,0 +1,10 @@
+consignor,Theo Okafor
+base_pct,40
+period_start,2026-10-01
+period_end,2026-12-31
+status,draft
+kind,event_id,item_id,label,amount_cents,share_cents,deduction_cents,net_cents
+sale,3,4,The Warmth of Other Suns (9780062397355),1250,500,0,500
+return,4,4,The Warmth of Other Suns (9780062397355),-1250,-500,0,-500
+sale,5,5,The Big Sleep (9780394757544),900,360,0,360
+TOTAL,,,3 lines,900,360,0,360

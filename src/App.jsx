@@ -3,6 +3,7 @@ import { fetchSummary } from "./api.js";
 import StatCards from "./components/StatCards.jsx";
 import LedgerTable from "./components/LedgerTable.jsx";
 import ConsignorRoster from "./components/ConsignorRoster.jsx";
+import StatementsPanel from "./components/StatementsPanel.jsx";
 
 function LoadingSkeleton() {
   return (
@@ -65,12 +66,13 @@ export default function App() {
               <LedgerTable items={summary.recent} />
               <ConsignorRoster rows={summary.byConsignor} />
             </div>
+            <StatementsPanel consignors={summary.byConsignor} />
           </>
         )}
       </main>
 
       <footer className="colophon">
-        <p>All amounts are integer cents; payouts are rounded per line. Statement generation arrives in a later milestone.</p>
+        <p>All amounts are integer cents; payouts are rounded per line. Statements foot exactly to the ledger and export as CSV or JSON.</p>
       </footer>
     </div>
   );

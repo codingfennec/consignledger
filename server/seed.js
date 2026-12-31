@@ -208,7 +208,7 @@ export function seed(db) {
     const rules = [
       [1, "children", 48, null, null, null, 0],
       [1, null, null, "damage", 5, null, 1],
-      [2, null, null, null, null, 75, 0],          // flat handling deduction, cents
+      [2, null, null, "handling", null, 75, 0],      // flat handling deduction, cents
       [3, null, null, "returns", 3, null, 0],
       [4, "nonfiction", 42, null, null, null, 0],
       [5, "reference", 45, null, null, null, 0],

@@ -1,0 +1,21 @@
+{
+  "consignor": {
+    "id": 2,
+    "name": "Priya Raghunathan",
+    "basePct": 50
+  },
+  "period": {
+    "start": "2026-10-01",
+    "end": "2026-12-31"
+  },
+  "status": "draft",
+  "lines": [],
+  "totals": {
+    "grossCents": 0,
+    "returnsCents": 0,
+    "shareCents": 0,
+    "deductionsCents": 0,
+    "payoutCents": 0,
+    "lineCount": 0
+  }
+}

@@ -1,0 +1,9 @@
+consignor,Hollis & Crane Books
+base_pct,55
+period_start,2026-10-01
+period_end,2026-12-31
+status,disputed
+kind,event_id,item_id,label,amount_cents,share_cents,deduction_cents,net_cents
+sale,1,1,"Guns, Germs, and Steel (9780062397348)",1350,743,37,706
+adjustment,2,1,"Guns, Germs, and Steel (9780062397348)",-120,0,120,-120
+TOTAL,,,2 lines,1230,743,157,586

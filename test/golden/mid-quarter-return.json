@@ -1,0 +1,52 @@
+{
+  "consignor": {
+    "id": 3,
+    "name": "Theo Okafor",
+    "basePct": 40
+  },
+  "period": {
+    "start": "2026-10-01",
+    "end": "2026-12-31"
+  },
+  "status": "draft",
+  "lines": [
+    {
+      "kind": "sale",
+      "eventId": 3,
+      "itemId": 4,
+      "label": "The Warmth of Other Suns (9780062397355)",
+      "amountCents": 1250,
+      "shareCents": 500,
+      "deductionCents": 0,
+      "netCents": 500
+    },
+    {
+      "kind": "return",
+      "eventId": 4,
+      "itemId": 4,
+      "label": "The Warmth of Other Suns (9780062397355)",
+      "amountCents": -1250,
+      "shareCents": -500,
+      "deductionCents": 0,
+      "netCents": -500
+    },
+    {
+      "kind": "sale",
+      "eventId": 5,
+      "itemId": 5,
+      "label": "The Big Sleep (9780394757544)",
+      "amountCents": 900,
+      "shareCents": 360,
+      "deductionCents": 0,
+      "netCents": 360
+    }
+  ],
+  "totals": {
+    "grossCents": 2150,
+    "returnsCents": 1250,
+    "shareCents": 360,
+    "deductionsCents": 0,
+    "payoutCents": 360,
+    "lineCount": 3
+  }
+}

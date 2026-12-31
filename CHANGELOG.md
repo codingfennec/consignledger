@@ -1,5 +1,6 @@
 # Changelog
 
+- run #76: Statement generator — `server/statements.js` reconciles ledger events + split rules into footed period statements (sale/return/adjustment lines, markdown/intake excluded); exact footing identities (`payout === Σ net === share − deductions`); CSV + JSON exports that agree on amounts; idempotent persistence into statements/statement_lines; endpoints `/api/statements/preview`, `POST /api/statements`, `/api/statements`, `/api/statements/:id[.csv|.json]`; SPA Statements panel (generate/save/export); golden-file tests for disputed-deduction, zero-sale, mid-quarter-return (`test/golden/*`); fixed a seed rule with a null-kind deduction that crashed resolution
 - run #75: Split-rules engine — `server/split-rules.js` resolves effective splits (base % → category override → priority desc → id asc) with typed deductions (damage/handling/returns), documented precedence, pure resolution; GET /api/split/resolve preview endpoint; test/split-rules.mjs (precedence, deductions by type, determinism, purity, DB-backed)
 - run #70: full schema (7 tables) + reversible idempotent migrations + rich seed with edge cases
 - run #69: DESIGN.md + runnable vertical slice
@@ -10,3 +11,4 @@
 - run #72: Intake CLI with idempotency
 - run #73: Ledger event engine — lifecycle transitions (received → graded → priced → listed → sold | returned | markdown) with illegal-transition validation; append-only audit_log (DB triggers); migration v5 rebuilds items with the lifecycle vocabulary; POST /api/items/:id/transition + GET /api/audit; test/ledger.mjs
 - run #74: Ledger event engine + append-only audit log
+- run #75: Split-rules engine

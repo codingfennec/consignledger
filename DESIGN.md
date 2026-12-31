@@ -92,3 +92,13 @@ Footer note: "All amounts are integer cents; payouts are rounded per line."
 - Vite + React SPA served as static files by Fastify on one port.
 - Fonts bundled via `@fontsource-variable/*` — no external font CDNs.
 - All API responses are JSON with `*Cents` integer fields.
+
+## 8. Statements panel
+
+The statement generator reuses the ledger-table archetype: ruled rows with
+tabular numerals, a footed TOTAL row set in the accent wash, and outcome-tone
+badges (sale green, return ledger-red, adjustment accent). Controls are the
+shared styled system — consignor `<select>` + two `<input type="date">` + a
+primary button in one aligned row (stacked <768px). Secondary Share/Deductions
+columns hide <640px so the page never scrolls horizontally. Empty periods show
+the empty state ("No movements this period"), never a blank table.

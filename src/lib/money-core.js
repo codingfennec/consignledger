@@ -95,6 +95,8 @@ export function resolveRule(rules, category) {
 /** Deduction spec carried by a resolved rule row (null if none). */
 export function ruleDeduction(rule) {
   if (!rule) return null;
+  // A typed deduction requires a kind; without one there is no deduction.
+  if (!DEDUCTION_KINDS.includes(rule.deduction_kind)) return null;
   if (rule.deduction_cents !== null && rule.deduction_cents !== undefined) {
     return { kind: rule.deduction_kind, cents: rule.deduction_cents };
   }

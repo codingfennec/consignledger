@@ -43,9 +43,28 @@ intake never double-credits. Prices are integer cents only (`--cents`); float
 prices are rejected. Intake writes a zero-cent `intake` ledger event plus an
 audit-log row per new item.
 
+## Statements
+
+A period statement is generated per consignor from the ledger plus its rule
+set and foots exactly: every line satisfies `net === share − deduction`, and
+`payout === Σ net === share − deductions` (integer cents, no floats). Sales
+credit the consignor's effective split; returns reverse the original line to
+exactly zero; disputed adjustments reduce payout and mark the statement
+`disputed`; markdowns and intake carry no payout. The same ledger + rules
+always regenerate the identical statement.
+
+- `GET /api/statements/preview?consignor=ID&start=YYYY-MM-DD&end=YYYY-MM-DD`
+- `POST /api/statements` (idempotent: re-generating a period replaces it)
+- `GET /api/statements`, `GET /api/statements/:id`, and exports
+  `GET /api/statements/:id.csv` / `:id.json` (amounts agree exactly)
+
+Golden-file tests (`test/statements.mjs` + `test/golden/*`) cover a
+disputed-deduction case, a zero-sale consignor, and a mid-quarter return, and
+assert CSV/JSON agreement on every amount.
+
 ## Next milestones
 
-Split-rules engine with category overrides and typed deductions, idempotent
-intake, append-only audit log, aging/markdown scheduler, auth + roles, CSV/JSON
-statement exports with golden-file tests, reversible migrations, and a
-recorded demo.
+Aging/markdown scheduler, auth + roles (hashed passwords, env session secrets,
+owner-vs-staff gating), reversible migrations for future schema changes, and a
+recorded demo. Split-rules, idempotent intake, the append-only audit log, and
+CSV/JSON statement exports with golden-file tests are in place.

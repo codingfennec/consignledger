@@ -1,0 +1,42 @@
+{
+  "consignor": {
+    "id": 1,
+    "name": "Hollis & Crane Books",
+    "basePct": 55
+  },
+  "period": {
+    "start": "2026-10-01",
+    "end": "2026-12-31"
+  },
+  "status": "disputed",
+  "lines": [
+    {
+      "kind": "sale",
+      "eventId": 1,
+      "itemId": 1,
+      "label": "Guns, Germs, and Steel (9780062397348)",
+      "amountCents": 1350,
+      "shareCents": 743,
+      "deductionCents": 37,
+      "netCents": 706
+    },
+    {
+      "kind": "adjustment",
+      "eventId": 2,
+      "itemId": 1,
+      "label": "Guns, Germs, and Steel (9780062397348)",
+      "amountCents": -120,
+      "shareCents": 0,
+      "deductionCents": 120,
+      "netCents": -120
+    }
+  ],
+  "totals": {
+    "grossCents": 1350,
+    "returnsCents": 0,
+    "shareCents": 743,
+    "deductionsCents": 157,
+    "payoutCents": 586,
+    "lineCount": 2
+  }
+}

@@ -269,7 +269,60 @@ input:focus-visible, select:focus-visible, textarea:focus-visible {
   .content { padding: 16px; }
   .wordmark { font-size: 22px; }
   .ledger td, .ledger th { padding-left: 8px; padding-right: 8px; }
-  .col-asking, .col-pct { display: none; }
+  .col-asking, .col-pct, .col-share, .col-ded { display: none; }
   .error-banner { flex-direction: column; align-items: stretch; }
   .btn { min-height: 44px; }
 }
+
+/* Statements panel */
+.stmt-form {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+@media (min-width: 768px) {
+  .stmt-form { grid-template-columns: 1.4fr 1fr 1fr auto; align-items: end; }
+}
+.field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.field-label {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-soft);
+  font-weight: 600;
+}
+.stmt-form .btn { align-self: end; }
+
+.stmt-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.stmt-period { font-size: 13px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.stmt-name { font-size: 13px; color: var(--ink-soft); }
+
+/* Statement line badges reuse the outcome tones */
+.badge-sale { color: var(--sold); background: rgba(62, 107, 79, 0.12); }
+.badge-return { color: var(--returned); background: rgba(143, 59, 33, 0.12); }
+.badge-adjustment { color: var(--accent); background: var(--accent-wash); }
+.badge-disputed { color: var(--accent); background: var(--accent-wash); }
+.badge-draft { color: var(--shelf); background: rgba(138, 109, 47, 0.12); }
+
+.stmt-total td {
+  border-top: 2px solid var(--rule);
+  border-bottom: none;
+  font-weight: 650;
+  background: var(--accent-wash);
+}
+.stmt-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+}
+.stmt-links { display: inline-flex; gap: 8px; }
+.stmt-links .btn { text-decoration: none; min-height: 36px; padding: 0 12px; }

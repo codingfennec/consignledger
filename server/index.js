@@ -8,6 +8,7 @@ import { openDb } from "./db.js";
 import { pctOf } from "../src/lib/money-core.js";
 import { transitionItem, LedgerError, recentAudit } from "./ledger.js";
 import { resolveConsignorSplit } from "./split-rules.js";
+import { buildStatement, assertFooted, persistStatement, statementToCSV, statementToJSON, StatementError } from "./statements.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const PORT = Number(process.env.PORT) || 3000;
@@ -73,6 +74,7 @@ app.get("/api/summary", async () => {
     const soldMine = mine.filter((it) => it.status === "sold");
     const grossCents = soldMine.reduce((s, it) => s + it.sold_cents, 0);
     return {
+      id: c.id,
       name: c.name,
       basePct: c.base_pct,
       items: mine.length,
@@ -145,6 +147,105 @@ app.get("/api/split/resolve", async (req, reply) => {
 app.get("/api/audit", async (req) => {
   const limit = Math.min(Math.max(Number(req.query.limit) || 25, 1), 200);
   return { entries: recentAudit(db, limit) };
+});
+
+// --- Statements: period payout statements per consignor (derived from the
+// ledger + rule set; footed exactly, reproducible — see server/statements.js) ---
+
+function parsePeriod(query) {
+  const start = typeof query.start === "string" ? query.start : "";
+  const end = typeof query.end === "string" ? query.end : "";
+  return { start, end };
+}
+
+// Preview (not persisted): build + foot a statement for a period.
+app.get("/api/statements/preview", async (req, reply) => {
+  const consignorId = Number(req.query.consignor);
+  if (!Number.isInteger(consignorId)) return reply.code(400).send({ error: "consignor must be an integer id" });
+  const { start, end } = parsePeriod(req.query);
+  try {
+    const statement = assertFooted(buildStatement(db, { consignorId, periodStart: start, periodEnd: end }));
+    return { statement };
+  } catch (err) {
+    if (err instanceof StatementError) return reply.code(400).send({ error: err.message });
+    throw err;
+  }
+});
+
+// Persist a statement for a period (idempotent: re-generating replaces it).
+app.post("/api/statements", async (req, reply) => {
+  const body = req.body ?? {};
+  const consignorId = Number(body.consignorId);
+  if (!Number.isInteger(consignorId)) return reply.code(400).send({ error: "consignorId must be an integer" });
+  try {
+    const statement = assertFooted(buildStatement(db, {
+      consignorId,
+      periodStart: body.periodStart ?? "",
+      periodEnd: body.periodEnd ?? "",
+    }));
+    const id = persistStatement(db, statement);
+    return { ok: true, id, statement };
+  } catch (err) {
+    if (err instanceof StatementError) return reply.code(400).send({ error: err.message });
+    throw err;
+  }
+});
+
+// List persisted statements (newest first).
+app.get("/api/statements", async () => {
+  const rows = db
+    .prepare(
+      `SELECT s.id, s.period_start, s.period_end, s.status, s.gross_cents,
+              s.deductions_cents, s.payout_cents, s.created_at, c.name AS consignor
+         FROM statements s JOIN consignors c ON c.id = s.consignor_id
+        ORDER BY s.id DESC`
+    )
+    .all();
+  return { statements: rows };
+});
+
+// Fetch one persisted statement: regenerated from the ledger (source of
+// truth) so it always foots, with its persistence metadata attached.
+function loadStatement(id) {
+  const row = db.prepare("SELECT * FROM statements WHERE id = ?").get(id);
+  if (!row) return null;
+  const statement = assertFooted(buildStatement(db, {
+    consignorId: row.consignor_id,
+    periodStart: row.period_start,
+    periodEnd: row.period_end,
+  }));
+  return { id: row.id, status: row.status, createdAt: row.created_at, statement };
+}
+
+app.get("/api/statements/:id", async (req, reply) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return reply.code(400).send({ error: "statement id must be an integer" });
+  const loaded = loadStatement(id);
+  if (!loaded) return reply.code(404).send({ error: `no statement with id ${id}` });
+  return loaded;
+});
+
+// Export the same statement as a CSV or JSON download (amounts agree exactly).
+app.get("/api/statements/:id.csv", async (req, reply) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return reply.code(400).send({ error: "statement id must be an integer" });
+  const loaded = loadStatement(id);
+  if (!loaded) return reply.code(404).send({ error: `no statement with id ${id}` });
+  return reply
+    .type("text/csv; charset=utf-8")
+    .header("content-disposition", `attachment; filename="statement-${id}.csv"`)
+    .send(statementToCSV(loaded.statement));
+});
+
+app.get("/api/statements/:id.json", async (req, reply) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id)) return reply.code(400).send({ error: "statement id must be an integer" });
+  const loaded = loadStatement(id);
+  if (!loaded) return reply.code(404).send({ error: `no statement with id ${id}` });
+  return reply
+    .type("application/json; charset=utf-8")
+    .header("content-disposition", `attachment; filename="statement-${id}.json"`)
+    .send(statementToJSON(loaded.statement));
 });
 
 // SPA fallback: any non-API GET serves index.html.
